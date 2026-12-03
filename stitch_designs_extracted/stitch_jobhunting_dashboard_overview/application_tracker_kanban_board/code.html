@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>JobHunting - Application Tracker</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#6467f2",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#111118", // Matches the requested dark tone
+                        "surface-dark": "#1e1e2e",
+                        "surface-highlight": "#282839",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for better aesthetics in dark mode */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #282839; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f5a; 
+        }
+        .kanban-column {
+            min-width: 320px;
+            max-width: 320px;
+        }
+    </style>
+</head>
+<body class="bg-background-dark text-white font-display overflow-hidden h-screen flex">
+<!-- Sidebar Navigation -->
+<aside class="w-64 h-full border-r border-[#282839] flex flex-col shrink-0 bg-[#111118]">
+<div class="p-6 flex flex-col h-full justify-between">
+<div class="flex flex-col gap-8">
+<!-- Logo -->
+<div class="flex items-center gap-3">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 shadow-lg shadow-primary/20" data-alt="Abstract geometric purple gradient logo" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDDPulH_kKw368bn6fgtlEk1jFJUdcoNLK4t7euVoQgeZj3nfMVJhRNIHko8Slzr-KyOESGS46lKpiKSf3tlNYr9dXtr6HanxmkO5EdC3QqSDVlFdmABV0Wqnce4qFnYW7WSeZDrWZDzhZyhlfqnKhr2ZBBVGPl7cTC9UvywIBYn6HUHJCQL6T-4QxFIFYZVgg_q-vcxoSh_UiH1_mr8yzofP7mRha1HFXu0TNXAKATiQvPtNKYKCjhQzK8DzVYHy5A447mwtdPgJU");'></div>
+<h1 class="text-white text-lg font-bold tracking-tight">JobHunting</h1>
+</div>
+<!-- Navigation Links -->
+<nav class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#9d9db9] hover:text-white hover:bg-[#282839] transition-colors group" href="#">
+<span class="material-symbols-outlined text-[20px] group-hover:text-primary transition-colors">dashboard</span>
+<p class="text-sm font-medium">Dashboard</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary/10 text-primary border-l-2 border-primary" href="#">
+<span class="material-symbols-outlined text-[20px] fill-1">view_kanban</span>
+<p class="text-sm font-bold">Tracker</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#9d9db9] hover:text-white hover:bg-[#282839] transition-colors group" href="#">
+<span class="material-symbols-outlined text-[20px] group-hover:text-primary transition-colors">auto_awesome</span>
+<p class="text-sm font-medium">AI Tools</p>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#9d9db9] hover:text-white hover:bg-[#282839] transition-colors group" href="#">
+<span class="material-symbols-outlined text-[20px] group-hover:text-primary transition-colors">analytics</span>
+<p class="text-sm font-medium">Analytics</p>
+</a>
+</nav>
+</div>
+<!-- Bottom Settings/Profile -->
+<div class="flex flex-col gap-2 pt-6 border-t border-[#282839]">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#9d9db9] hover:text-white hover:bg-[#282839] transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<p class="text-sm font-medium">Settings</p>
+</a>
+<div class="flex items-center gap-3 px-3 py-2 mt-2">
+<div class="size-8 rounded-full bg-slate-700 bg-cover bg-center" data-alt="User profile avatar showing a smiling person" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuAeMlyQlEgST4PZqH7ptfYq7duodkysc-ynUIr-EGoEI3Mz7BSzs6vDNuokbajLLNH2z3S9PgLnqWKj1mGQjAiSyKcnztYHQvrCkUhFOU92X-DSAGZCjZXPHk32YTj5q4Kd3Jkn9vuO3lwFM7jSChwVqTpteMLHAnpyeo3-TBgjBPDkM3ESMihoYLeeqOrBVQ3VxdSyHEbJJlge6lxq_7u83nEpHC0MtmKYhs3xsBE3cG1xiN_nzbQaFSJF_ejY5CUFAuQWnRobl3s");'></div>
+<div class="flex flex-col">
+<span class="text-xs font-bold text-white">Sarah Jenkins</span>
+<span class="text-[10px] text-[#9d9db9]">Pro Plan</span>
+</div>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 flex flex-col h-full relative overflow-hidden bg-background-dark">
+<!-- Header Section -->
+<header class="flex flex-col gap-6 px-8 pt-8 pb-4 shrink-0">
+<!-- Top Row: Title & Actions -->
+<div class="flex flex-wrap justify-between items-center gap-4">
+<div>
+<h1 class="text-white text-3xl font-black leading-tight tracking-tight">Application Tracker</h1>
+<p class="text-[#9d9db9] text-sm mt-1">Manage your job search pipeline with AI insights.</p>
+</div>
+<div class="flex items-center gap-4">
+<!-- View Toggle -->
+<div class="flex h-10 items-center bg-[#282839] rounded-lg p-1">
+<label class="cursor-pointer flex items-center justify-center px-4 h-full rounded-md text-[#9d9db9] text-sm font-medium transition-all hover:text-white">
+<input class="hidden" name="view" type="radio" value="List"/>
+<span class="material-symbols-outlined text-[18px] mr-2">format_list_bulleted</span>
+                            List
+                        </label>
+<label class="cursor-pointer flex items-center justify-center px-4 h-full bg-[#111118] shadow-sm rounded-md text-white text-sm font-medium transition-all">
+<input checked="" class="hidden" name="view" type="radio" value="Kanban"/>
+<span class="material-symbols-outlined text-[18px] mr-2">view_kanban</span>
+                            Kanban
+                        </label>
+</div>
+<!-- New Button -->
+<button class="flex items-center justify-center h-10 px-5 bg-primary hover:bg-primary/90 text-white rounded-lg text-sm font-bold tracking-wide transition-colors shadow-[0_0_15px_rgba(100,103,242,0.3)]">
+<span class="material-symbols-outlined text-[20px] mr-2">add</span>
+                        New Application
+                    </button>
+</div>
+</div>
+<!-- Filter Row -->
+<div class="flex items-center gap-4 w-full">
+<!-- Search Bar -->
+<div class="flex-1 max-w-md h-10 relative">
+<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-[#9d9db9] text-[20px]">search</span>
+</div>
+<input class="block w-full h-full pl-10 pr-3 py-2 border-none rounded-lg leading-5 bg-[#282839] text-white placeholder-[#9d9db9] focus:outline-none focus:ring-1 focus:ring-primary sm:text-sm" placeholder="Search by company, role, or tag..." type="text"/>
+</div>
+<!-- Filters -->
+<button class="h-10 px-4 bg-[#282839] hover:bg-[#323246] rounded-lg text-[#9d9db9] hover:text-white text-sm font-medium flex items-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]">calendar_today</span>
+<span>Last 30 Days</span>
+<span class="material-symbols-outlined text-[18px]">expand_more</span>
+</button>
+<button class="h-10 px-4 bg-[#282839] hover:bg-[#323246] rounded-lg text-[#9d9db9] hover:text-white text-sm font-medium flex items-center gap-2 transition-colors">
+<span class="material-symbols-outlined text-[18px]">location_on</span>
+<span>Remote Only</span>
+<span class="material-symbols-outlined text-[18px]">expand_more</span>
+</button>
+</div>
+</header>
+<!-- Kanban Board Area -->
+<div class="flex-1 overflow-x-auto overflow-y-hidden px-8 pb-8">
+<div class="flex h-full gap-6 min-w-max">
+<!-- Column: Applied (Blue) -->
+<div class="kanban-column flex flex-col h-full bg-[#161621] rounded-xl border border-[#282839]/50 overflow-hidden">
+<div class="p-4 border-t-4 border-blue-500 bg-[#1e1e2e]">
+<div class="flex justify-between items-center">
+<h3 class="font-bold text-white">Applied</h3>
+<span class="text-xs font-semibold bg-[#282839] text-[#9d9db9] px-2 py-1 rounded-full">12</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+<!-- Card 1 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border border-transparent hover:border-[#3f3f5a]">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0" data-alt="Stripe logo">
+<img alt="Stripe" class="w-full h-full object-contain filter invert-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuASJ1BZfvzXblKAUV-te7VS0UzosLcPFqTOViOumFZkZoP6DhIoddrcdKVOTVnhVK-ENIXiwIx5mBKIWFDCq1so0Yp0WawRNSKaJDkSvPbjbYX3HTp7zQkB-xvKXhxiaEulK0kGQj46Q7xW2Ft7RZXmT2mRcmbGnWQix_KLqh4sM3JAeoqrxtaMasUJVStlu-8auypZtFu47brHUXDmBccQMymGoct_PUxFKZmeasjSHBO6hp1P7JuE14J2MptWUsif5f-D0w_HaQc"/>
+</div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Product Designer</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Stripe • Remote</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<div class="flex items-center gap-2 mt-3">
+<span class="text-[10px] text-[#9d9db9] font-medium bg-[#111118] px-2 py-1 rounded">Applied 2d ago</span>
+<span class="text-[10px] text-blue-300 font-medium bg-blue-500/10 px-2 py-1 rounded flex items-center gap-1 border border-blue-500/20">
+<span class="material-symbols-outlined text-[12px]">mail</span> Follow Up
+                                </span>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border border-transparent hover:border-[#3f3f5a]">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-black p-1 flex items-center justify-center shrink-0" data-alt="Vercel logo">
+<div class="w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-b-[18px] border-b-white"></div>
+</div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Frontend Engineer</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Vercel • San Francisco</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<div class="flex items-center gap-2 mt-3">
+<span class="text-[10px] text-[#9d9db9] font-medium bg-[#111118] px-2 py-1 rounded">Applied 5d ago</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Reviewing (Purple) -->
+<div class="kanban-column flex flex-col h-full bg-[#161621] rounded-xl border border-[#282839]/50 overflow-hidden">
+<div class="p-4 border-t-4 border-purple-500 bg-[#1e1e2e]">
+<div class="flex justify-between items-center">
+<h3 class="font-bold text-white">Reviewing</h3>
+<span class="text-xs font-semibold bg-[#282839] text-[#9d9db9] px-2 py-1 rounded-full">4</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+<!-- Card 1 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border border-transparent hover:border-[#3f3f5a]">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-[#FF5A5F] p-1 flex items-center justify-center shrink-0" data-alt="Airbnb logo">
+<span class="material-symbols-outlined text-white text-[24px]">bedroom_parent</span>
+</div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">UX Researcher</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Airbnb • Remote</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<div class="mt-2 mb-3">
+<div class="w-full bg-[#111118] rounded-full h-1.5 mb-1">
+<div class="bg-purple-500 h-1.5 rounded-full" style="width: 45%"></div>
+</div>
+<span class="text-[10px] text-[#9d9db9]">Resume Viewed 2x</span>
+</div>
+<div class="flex items-center gap-2">
+<span class="text-[10px] text-purple-300 font-medium bg-purple-500/10 px-2 py-1 rounded flex items-center gap-1 border border-purple-500/20 w-full justify-center">
+<span class="material-symbols-outlined text-[12px]">auto_awesome</span> High Match Score
+                                </span>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Interview (Amber) -->
+<div class="kanban-column flex flex-col h-full bg-[#161621] rounded-xl border border-[#282839]/50 overflow-hidden">
+<div class="p-4 border-t-4 border-amber-500 bg-[#1e1e2e]">
+<div class="flex justify-between items-center">
+<h3 class="font-bold text-white">Interview</h3>
+<span class="text-xs font-semibold bg-[#282839] text-[#9d9db9] px-2 py-1 rounded-full">2</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+<!-- Card 1 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border-l-2 border-l-amber-500 hover:border-y hover:border-r hover:border-y-[#3f3f5a] hover:border-r-[#3f3f5a]">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-white p-1 flex items-center justify-center shrink-0" data-alt="Google logo">
+<img alt="Google" class="w-full h-full object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDohfhafRzszmzlmSFeBZYy7DaJpc_AKGVrlfSssZXyO_aD4HZkDCTkJ4F9RP8CdHJKrVjjF1DPL5eoXnv2jyKj_R7GiuKxXcMNA-lBGUsqyG7MJvDZZzxctBxPTvuYamJmh_1NcxVYZDXDNUMGvkZXDWn3oFImbVt0BrfDCaeKwLKzEjPYxI35RFQ68kULXVJAgxXG_QxANmNum0cP513kWYhgKR5dq9AWUHS5IT2vB0c36fIq-2ckFNevLrmHfHmuzd_Zy9xZGAU"/>
+</div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Senior Designer</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Google • Mountain View</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<!-- AI Next Step Badge -->
+<div class="bg-gradient-to-r from-amber-500/20 to-amber-600/5 border border-amber-500/20 rounded-md p-2 mb-2">
+<div class="flex items-center gap-1.5 mb-1">
+<span class="material-symbols-outlined text-amber-400 text-[14px]">auto_awesome</span>
+<span class="text-[10px] font-bold text-amber-200 uppercase tracking-wider">AI Suggestion</span>
+</div>
+<p class="text-xs text-amber-100 font-medium">Review system design case studies for L5 role.</p>
+</div>
+<div class="flex items-center justify-between mt-2 pt-2 border-t border-[#3f3f5a]">
+<span class="text-[10px] text-[#9d9db9] font-medium">Tomorrow, 2:00 PM</span>
+<div class="flex -space-x-1">
+<div class="size-5 rounded-full border border-[#282839] bg-gray-500" data-alt="Interviewer Avatar 1"></div>
+<div class="size-5 rounded-full border border-[#282839] bg-gray-600" data-alt="Interviewer Avatar 2"></div>
+</div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border border-transparent hover:border-[#3f3f5a]">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-[#5A32A3] p-1 flex items-center justify-center shrink-0 text-white font-bold" data-alt="Loom logo">
+                                        L
+                                    </div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Product Manager</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Loom • Remote</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<div class="flex items-center gap-2 mt-3">
+<span class="text-[10px] text-amber-300 font-medium bg-amber-500/10 px-2 py-1 rounded">Screening Call</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Column: Offer (Green) -->
+<div class="kanban-column flex flex-col h-full bg-[#161621] rounded-xl border border-[#282839]/50 overflow-hidden">
+<div class="p-4 border-t-4 border-green-500 bg-[#1e1e2e]">
+<div class="flex justify-between items-center">
+<h3 class="font-bold text-white">Offer</h3>
+<span class="text-xs font-semibold bg-[#282839] text-[#9d9db9] px-2 py-1 rounded-full">1</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+<div class="bg-[#282839] p-4 rounded-lg shadow-lg shadow-green-900/10 hover:shadow-green-900/20 cursor-grab active:cursor-grabbing group transition-all border border-green-500/20">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-[#5E6AD2] p-1 flex items-center justify-center shrink-0 text-white" data-alt="Linear logo">
+<span class="material-symbols-outlined">polyline</span>
+</div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Engineering Lead</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Linear • Remote</p>
+</div>
+</div>
+<button class="text-[#9d9db9] hover:text-white opacity-0 group-hover:opacity-100 transition-opacity">
+<span class="material-symbols-outlined text-[20px]">more_horiz</span>
+</button>
+</div>
+<div class="flex flex-col gap-2 mt-2">
+<div class="flex justify-between items-center text-xs">
+<span class="text-[#9d9db9]">Base Salary</span>
+<span class="font-mono text-white font-bold">$185k</span>
+</div>
+<div class="flex justify-between items-center text-xs">
+<span class="text-[#9d9db9]">Equity</span>
+<span class="font-mono text-white font-bold">0.15%</span>
+</div>
+</div>
+<button class="w-full mt-3 py-1.5 rounded bg-green-600 hover:bg-green-500 text-white text-xs font-bold transition-colors">
+                                View Details
+                            </button>
+</div>
+</div>
+</div>
+<!-- Column: Decided (Red) -->
+<div class="kanban-column flex flex-col h-full bg-[#161621] rounded-xl border border-[#282839]/50 overflow-hidden">
+<div class="p-4 border-t-4 border-red-500 bg-[#1e1e2e]">
+<div class="flex justify-between items-center">
+<h3 class="font-bold text-white">Decided</h3>
+<span class="text-xs font-semibold bg-[#282839] text-[#9d9db9] px-2 py-1 rounded-full">5</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-3">
+<!-- Card 1 -->
+<div class="bg-[#282839] p-4 rounded-lg shadow-sm hover:shadow-md hover:bg-[#2f2f42] cursor-grab active:cursor-grabbing group transition-all border border-transparent hover:border-[#3f3f5a] opacity-60 hover:opacity-100">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-3">
+<div class="size-10 rounded-lg bg-[#1877F2] p-1 flex items-center justify-center shrink-0 text-white font-bold text-xl" data-alt="Meta logo">
+                                        ∞
+                                    </div>
+<div>
+<h4 class="text-sm font-bold text-white leading-tight">Product Design Mgr</h4>
+<p class="text-xs text-[#9d9db9] mt-0.5">Meta • Menlo Park</p>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-2 mt-3">
+<span class="text-[10px] text-red-300 font-medium bg-red-500/10 px-2 py-1 rounded">Rejected</span>
+<span class="text-[10px] text-[#9d9db9]">Mar 12</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Add Column Placeholder -->
+<div class="kanban-column flex flex-col h-full items-center justify-center rounded-xl border-2 border-dashed border-[#282839] hover:border-[#3f3f5a] hover:bg-[#282839]/30 transition-all cursor-pointer group">
+<div class="flex flex-col items-center gap-2 text-[#9d9db9] group-hover:text-white">
+<span class="material-symbols-outlined text-[32px]">add</span>
+<span class="text-sm font-medium">Add Stage</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

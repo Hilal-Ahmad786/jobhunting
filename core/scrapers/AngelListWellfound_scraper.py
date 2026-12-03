@@ -192,7 +192,7 @@ class AngelListScraper(RequestsScraper):
             return None
         
         # Common startup salary patterns
-        if ' in salary_text:
+        if '$' in salary_text:
             return self.clean_salary_string(salary_text)
         
         return None

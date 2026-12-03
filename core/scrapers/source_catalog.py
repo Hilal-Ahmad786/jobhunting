@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Single source of truth for job sources shown in the UI.
+
+`status` reflects measured behaviour (searched "civil engineer" / "developer"):
+  live     returns real jobs with no setup
+  key      official API, works after adding a free key (env vars listed)
+  limited  works but results are narrow (e.g. remote-only boards ignore location)
+  blocked  site blocks automated access; usually returns nothing
+"""
+
+import os
+from dataclasses import dataclass, field
+from typing import Dict, List
+
+
+@dataclass(frozen=True)
+class SourceInfo:
+    id: str                      # must normalize to a registered ScraperManager name
+    name: str
+    category: str
+    status: str                  # live | key | limited | blocked
+    note: str = ""
+    env_vars: tuple = ()         # required environment variables (key sources)
+    key_url: str = ""
+    default: bool = False
+
+    @property
+    def configured(self) -> bool:
+        return all(os.environ.get(v, "").strip() for v in self.env_vars)
+
+    @property
+    def available(self) -> bool:
+        return self.status != "key" or self.configured
+
+
+CATEGORIES = ["Aggregators", "Remote jobs", "Europe", "Freelance & startups",
+              "Major boards (often blocked)"]
+
+SOURCES: List[SourceInfo] = [
+    SourceInfo("jooble", "Jooble", CATEGORIES[0], "key",
+               "Works well for US searches. Weak abroad, and no Turkey results (tested).",
+               ("JOOBLE_API_KEY",), "https://jooble.org/api/about", True),
+    SourceInfo("adzuna", "Adzuna", CATEGORIES[0], "key",
+               "UK, US, DE, FR, NL, AU, CA, IN, ... (no Turkey index).",
+               ("ADZUNA_APP_ID", "ADZUNA_APP_KEY"), "https://developer.adzuna.com", True),
+
+    SourceInfo("remotive", "Remotive", CATEGORIES[1], "limited", "Remote only; worldwide roles.", default=True),
+    SourceInfo("remoteok", "RemoteOK", CATEGORIES[1], "limited", "Remote only; tech-heavy.", default=True),
+    SourceInfo("weworkremotely", "We Work Remotely", CATEGORIES[1], "limited", "Remote only.", default=True),
+    SourceInfo("jobicy", "Jobicy", CATEGORIES[1], "limited", "Remote only; salary data often included.", default=True),
+    SourceInfo("himalayas", "Himalayas", CATEGORIES[1], "limited", "Remote only; shows country restrictions.", default=True),
+    SourceInfo("workingnomads", "Working Nomads", CATEGORIES[1], "limited", "Remote only.", default=True),
+
+    SourceInfo("arbeitnow", "Arbeitnow", CATEGORIES[2], "live",
+               "Germany/Europe incl. visa & relocation-friendly roles.", default=True),
+
+    SourceInfo("freelancer", "Freelancer.com", CATEGORIES[3], "live", "Freelance projects.", default=True),
+    SourceInfo("arcdev", "Arc.dev", CATEGORIES[3], "live", "Remote developer roles.", default=True),
+    SourceInfo("angellist", "Wellfound (AngelList)", CATEGORIES[3], "blocked", "Startup jobs."),
+    SourceInfo("upwork", "Upwork", CATEGORIES[3], "blocked", "Freelance projects."),
+
+    SourceInfo("linkedin", "LinkedIn", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("indeed", "Indeed", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("glassdoor", "Glassdoor", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("dice", "Dice", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("monster", "Monster", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("ziprecruiter", "ZipRecruiter", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("bayt", "Bayt (Middle East)", CATEGORIES[4], "blocked", "Blocks automated access."),
+    SourceInfo("stepstone", "StepStone", CATEGORIES[4], "blocked", "No verified live results."),
+    SourceInfo("seek", "Seek", CATEGORIES[4], "blocked", "No verified live results."),
+    SourceInfo("reed", "Reed", CATEGORIES[4], "blocked", "No verified live results."),
+]
+
+BY_ID: Dict[str, SourceInfo] = {s.id: s for s in SOURCES}
+
+
+def default_selection() -> List[str]:
+    return [s.id for s in SOURCES if s.default and s.available]

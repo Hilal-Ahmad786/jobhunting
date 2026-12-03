@@ -1,369 +1,2676 @@
 #!/usr/bin/env python3
 """
 Job Hunter Bot - Enhanced Main Window
+
+Complete desktop application with:
+- Sidebar navigation
+- Advanced job search
+- Job details panel
+- Application tracking
+- Analytics dashboard
+- CV optimization
+- System tray integration
 """
 
 import sys
 import logging
-from PyQt6.QtWidgets import *
-from PyQt6.QtCore import *
-from PyQt6.QtGui import *
+import os
+from PyQt6.QtWidgets import (
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QSplitter, QStackedWidget, QTableWidget,
+    QTableWidgetItem, QHeaderView, QStatusBar, QToolBar, QMessageBox,
+    QSystemTrayIcon, QMenu, QProgressBar, QFrame, QTextEdit, QInputDialog, QGridLayout, QScrollArea, QSizePolicy
+)
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings
+from PyQt6.QtGui import QAction, QIcon, QCloseEvent
+from gui.widgets.flow_layout import FlowLayout
+from typing import Optional, List, Dict, Any
 
-class JobSearchWidget(QWidget):
-    """Job search controls"""
-    
-    search_requested = pyqtSignal(str, str)  # keywords, location
-    
-    def __init__(self):
+# GUI imports
+from gui.widgets.sidebar import Sidebar
+from gui.widgets.advanced_search_widget import AdvancedSearchWidget
+from gui.widgets.job_details_panel import JobDetailsPanel
+from gui.widgets.analytics_dashboard import AnalyticsDashboard
+from gui.widgets.base_widgets import LoadingSpinner, StatusIndicator
+from gui.dialogs.settings_dialog import SettingsDialog
+from gui.dialogs.profile_wizard import ProfileWizard
+from gui.dialogs.cv_optimizer_dialog import CVOptimizerDialog
+from gui.dialogs.application_tracker_dialog import ApplicationTrackerDialog
+from gui.dialogs.export_dialog import ExportDialog
+from gui.styles.theme import Theme, StyleSheets, get_full_stylesheet
+from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight, get_stitch_stylesheet
+
+
+class SearchWorker(QThread):
+    """Background worker for job searching"""
+
+    progress = pyqtSignal(int, str)
+    job_found = pyqtSignal(dict)
+    completed = pyqtSignal(list)
+    error = pyqtSignal(str)
+
+    def __init__(self, query: Dict, scrapers: List[str], db_manager=None):
         super().__init__()
-        layout = QVBoxLayout(self)
-        
-        # Search inputs
-        search_layout = QHBoxLayout()
-        
-        self.keywords_input = QLineEdit()
-        self.keywords_input.setPlaceholderText("Enter job keywords (e.g., 'Python Developer')")
-        search_layout.addWidget(QLabel("Keywords:"))
-        search_layout.addWidget(self.keywords_input)
-        
-        self.location_input = QLineEdit()
-        self.location_input.setPlaceholderText("Location or 'Remote'")
-        search_layout.addWidget(QLabel("Location:"))
-        search_layout.addWidget(self.location_input)
-        
-        search_btn = QPushButton("Search Jobs")
-        search_btn.clicked.connect(self.start_search)
-        search_layout.addWidget(search_btn)
-        
-        layout.addLayout(search_layout)
-    
-    def start_search(self):
-        keywords = self.keywords_input.text().strip()
-        location = self.location_input.text().strip()
-        
-        if not keywords:
-            QMessageBox.warning(self, "Invalid Input", "Please enter job keywords!")
-            return
-        
-        self.search_requested.emit(keywords, location)
+        self._query = query
+        self._scrapers = scrapers
+        self._db_manager = db_manager
+        self._running = True
+        self.errors = []
+
+    def run(self):
+        """Run the search"""
+        all_jobs = []
+        seen_urls = set()
+        total_scrapers = len(self._scrapers)
+
+        try:
+            for i, scraper_name in enumerate(self._scrapers):
+                if not self._running:
+                    break
+
+                progress = int((i / total_scrapers) * 100)
+                self.progress.emit(progress, f"Searching {scraper_name}...")
+
+                try:
+                    jobs = self._search_with_scraper(scraper_name)
+                    for job in jobs:
+                        if not self._running:
+                            break
+                        url = job.get('url')
+                        if url in seen_urls:
+                            continue
+                        seen_urls.add(url)
+                        self.job_found.emit(job)
+                        all_jobs.append(job)
+                except Exception as e:
+                    logging.error(f"Error with {scraper_name}: {e}")
+                    self.errors.append(f"{scraper_name}: {e}")
+                    self.error.emit(self.errors[-1])
+
+            self.progress.emit(100, "Search complete!")
+            self.completed.emit(all_jobs)
+
+        except Exception as e:
+            self.error.emit(str(e))
+
+    def _search_with_scraper(self, scraper_name: str) -> List[Dict]:
+        from core.scrapers.scraper_manager import ScraperManager
+        from core.utils.job_filters import matches
+        manager = ScraperManager(self._db_manager)
+        scraper = None
+        try:
+            normalized = scraper_name.lower().replace('_', '').replace('-', '')
+            name = next((n for n in manager.scraper_configs if n.lower().replace('_', '').replace('-', '') == normalized), None)
+            if name is None:
+                raise ValueError(f"Unsupported provider: {scraper_name}")
+            config = manager.scraper_configs[name]
+            config.config_params.update({'timeout': 15, 'max_retries': 1})
+            scraper = manager._create_scraper_instance(name, config)
+            if scraper is None:
+                raise ValueError(f"Provider unavailable: {name}")
+            jobs = scraper.scrape_jobs(self._query.get('keywords', ''), self._query.get('location', ''), limit=25)
+            if name == 'ArcDev':   # Arc.dev ignores the search term server-side; filter here
+                from core.scrapers.api_sources import keywords_match
+                jobs = [j for j in jobs if keywords_match(self._query.get('keywords', ''), j.title, j.description)]
+            result = []
+            seen = set()
+            for job in jobs:
+                if not self._running:
+                    break
+                if job.url in seen or not matches(job, self._query):
+                    continue
+                seen.add(job.url)
+                if self._db_manager:
+                    job.id = self._db_manager.save_job(job)
+                result.append(job.to_dict())
+            if not result and scraper.stats.get('errors'):
+                self.errors.append(f"{name}: no live results ({scraper.stats['errors'][-1]})")
+                self.error.emit(self.errors[-1])
+            return result
+        finally:
+            if scraper:
+                scraper.close()
+            manager.close()
+
+    def stop(self):
+        """Stop the search"""
+        self._running = False
+
 
 class JobTableWidget(QTableWidget):
-    """Job listing table"""
-    
-    def __init__(self):
-        super().__init__()
+    """Enhanced job listing table"""
+
+    job_selected = pyqtSignal(dict)
+    job_double_clicked = pyqtSignal(dict)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._jobs = []
+
         self.setColumnCount(6)
-        self.setHorizontalHeaderLabels(["Title", "Company", "Location", "Source", "Posted", "Actions"])
-        
-        # Table appearance
+        self.setHorizontalHeaderLabels([
+            "Title", "Company", "Location", "Salary", "Source", "Posted"
+        ])
+
         self.setAlternatingRowColors(True)
         self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        
-        # Column sizing
+        self.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.setStyleSheet(StyleSheets.get_table_style())
+
+        self.verticalHeader().setVisible(False)
+        self.setWordWrap(False)
+        self.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
+
         header = self.horizontalHeader()
-        header.setStretchLastSection(True)
+        header.setStretchLastSection(False)
+        header.setMinimumSectionSize(70)
+        for col, width in ((0, 230), (1, 150), (2, 120), (3, 100), (4, 90), (5, 100)):
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+            header.resizeSection(col, width)
+
+        self.itemClicked.connect(self._on_item_clicked)
+        self.itemDoubleClicked.connect(self._on_item_double_clicked)
+
+    def set_jobs(self, jobs: List[Dict]):
+        """Set jobs to display"""
+        self._jobs = list(jobs)
+        self.setRowCount(len(jobs))
+
+        for row, job in enumerate(jobs):
+            self.setItem(row, 0, QTableWidgetItem(job.get('title', 'Unknown')))
+
+            company = job.get('company', {})
+            company_name = company.get('name', 'Unknown') if isinstance(company, dict) else str(company)
+            self.setItem(row, 1, QTableWidgetItem(company_name))
+
+            location = job.get('location', {})
+            if isinstance(location, dict):
+                loc_str = location.get('city', '') or ('Remote' if location.get('is_remote') else 'Unknown')
+            else:
+                loc_str = str(location) if location else 'Unknown'
+            self.setItem(row, 2, QTableWidgetItem(loc_str))
+
+            salary = job.get('salary', {})
+            if isinstance(salary, dict) and salary.get('min_amount'):
+                sal_str = f"{salary.get('min_amount', 0):,.0f} {salary.get('currency', '')}/{salary.get('period', 'year')}"
+            else:
+                sal_str = 'Not specified'
+            self.setItem(row, 3, QTableWidgetItem(sal_str))
+
+            self.setItem(row, 4, QTableWidgetItem(job.get('source', 'Unknown')))
+
+            posted = job.get('posted_date')
+            if posted:
+                if hasattr(posted, 'strftime'):
+                    posted_str = posted.strftime('%Y-%m-%d')
+                else:
+                    posted_str = str(posted)[:10]
+            else:
+                posted_str = '--'
+            self.setItem(row, 5, QTableWidgetItem(posted_str))
+
+    def add_job(self, job: Dict):
+        """Add a single job"""
+        self._jobs.append(job)
+        self.set_jobs(self._jobs)
+
+    def get_selected_job(self) -> Optional[Dict]:
+        """Get currently selected job"""
+        row = self.currentRow()
+        if 0 <= row < len(self._jobs):
+            return self._jobs[row]
+        return None
+
+    def _on_item_clicked(self, item):
+        """Handle item click"""
+        job = self.get_selected_job()
+        if job:
+            self.job_selected.emit(job)
+
+    def _on_item_double_clicked(self, item):
+        """Handle double click"""
+        job = self.get_selected_job()
+        if job:
+            self.job_double_clicked.emit(job)
+
+    def get_jobs(self) -> List[Dict]:
+        """Get all jobs"""
+        return self._jobs.copy()
+
 
 class MainWindow(QMainWindow):
-    """Enhanced main window with real job search functionality"""
-    
+    """Enhanced main window with complete job hunting features"""
+
     def __init__(self):
         super().__init__()
         self.logger = logging.getLogger(__name__)
-        self.setup_ui()
-        
-        # Initialize backend systems
+
+        # Data
+        self._jobs = []
+        self._applications = []
+        self._user_profile = {}
+        self._settings = {}
+        self._search_worker = None
+        self._followup_entries = []
+        self._tasks = set()
+        self._mobile_companion = None
+
+        # Backend
         self.db_manager = None
-        self.scraper_manager = None
         self.cv_optimizer = None
-        self.init_backend()
-    
-    def setup_ui(self):
+        self.job_evaluator = None
+        self.pipeline_manager = None
+        self.followup_tracker = None
+        self.interview_prep = None
+        self.pattern_analyzer = None
+
+        # UI setup
+        self._setup_ui()
+        self._setup_menus()
+        self._setup_toolbar()
+        self._setup_status_bar()
+        self._setup_system_tray()
+
+        # Initialize backend
+        self._init_backend()
+
+        # Load saved state
+        self._load_state()
+        self._update_stats()
+        self._refresh_analytics()
+
+    @staticmethod
+    def _scrollable(page: QWidget) -> QScrollArea:
+        """Wrap a page so it scrolls instead of squashing/overlapping on small screens"""
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollArea > QWidget > QWidget { background: transparent; }")
+        scroll.viewport().setStyleSheet("background: transparent;")
+        scroll.setWidget(page)
+        return scroll
+
+    def _setup_ui(self):
+        """Setup the main UI"""
         self.setWindowTitle("Job Hunter Bot - AI-Powered Career Assistant")
         self.setGeometry(100, 100, 1400, 900)
-        
-        # Central widget
+        self.setMinimumSize(1100, 720)
+
+        # Apply global stylesheet
+        self.setStyleSheet(get_full_stylesheet())
+
+        c = Theme.get_colors()
+
+        # Central widget with modern background
         central_widget = QWidget()
+        central_widget.setObjectName("central_root")
+        central_widget.setStyleSheet(f"QWidget#central_root {{ background-color: {c.bg_primary}; }}")
         self.setCentralWidget(central_widget)
-        main_layout = QVBoxLayout(central_widget)
-        
+        main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        # Sidebar
+        self._sidebar = Sidebar(
+            user_data=self._user_profile,
+            stats={'jobs': 0, 'applications': 0, 'interviews': 0, 'bookmarks': 0}
+        )
+        self._sidebar.navigation_changed.connect(self._on_navigation_changed)
+        self._sidebar.profile_clicked.connect(self._open_profile_wizard)
+        self._sidebar.settings_clicked.connect(self._open_settings)
+        self._sidebar.logout_clicked.connect(self._on_logout)
+        main_layout.addWidget(self._sidebar)
+
+        # Content area with improved spacing
+        content_widget = QWidget()
+        content_widget.setObjectName("content_root")
+        content_widget.setStyleSheet(f"QWidget#content_root {{ background-color: {c.bg_primary}; }}")
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(24, 24, 24, 24)
+        content_layout.setSpacing(20)
+
+        # Stacked widget for different views
+        self._stack = QStackedWidget()
+
+        # Dashboard view
+        dashboard_page = self._create_dashboard_page()
+        self._stack.addWidget(self._scrollable(dashboard_page))
+
+        # Jobs view
+        jobs_page = self._create_jobs_page()
+        self._stack.addWidget(self._scrollable(jobs_page))
+
+        # Applications view
+        applications_page = self._create_applications_page()
+        self._stack.addWidget(self._scrollable(applications_page))
+
+        # Analytics view
+        analytics_page = self._create_analytics_page()
+        self._stack.addWidget(analytics_page)
+
+        # CV Optimizer view
+        cv_page = self._create_cv_page()
+        self._stack.addWidget(self._scrollable(cv_page))
+
+        # Pipeline view (index 5)
+        pipeline_page = self._create_pipeline_page()
+        self._stack.addWidget(self._scrollable(pipeline_page))
+
+        # Interview Prep view (index 6)
+        interview_page = self._create_interview_page()
+        self._stack.addWidget(self._scrollable(interview_page))
+
+        # Follow-ups view (index 7)
+        followups_page = self._create_followups_page()
+        self._stack.addWidget(self._scrollable(followups_page))
+
+        content_layout.addWidget(self._stack)
+        main_layout.addWidget(content_widget, 1)
+
+        # Set initial view to Dashboard (Stitch design)
+        self._stack.setCurrentIndex(0)  # Dashboard view
+
+    def _create_dashboard_page(self) -> QWidget:
+        """Create dashboard page - Stitch Design"""
+        from datetime import datetime
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(24)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        # Header section with greeting
+        header_widget = QWidget()
+        header_widget.setStyleSheet("background: transparent;")
+        header_layout = QHBoxLayout(header_widget)
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setSpacing(16)
+
+        greeting_container = QWidget()
+        greeting_container.setStyleSheet("background: transparent;")
+        greeting_layout = QVBoxLayout(greeting_container)
+        greeting_layout.setContentsMargins(0, 0, 0, 0)
+        greeting_layout.setSpacing(4)
+
+        # Time-based greeting
+        hour = datetime.now().hour
+        if hour < 12:
+            greeting_text = "Good morning"
+        elif hour < 17:
+            greeting_text = "Good afternoon"
+        else:
+            greeting_text = "Good evening"
+
+        user_name = self._user_profile.get('name', 'there')
+        title = QLabel(f"{greeting_text}, {user_name}!")
+        title.setStyleSheet(f"""
+            font-size: 28px;
+            font-weight: 700;
+            color: {c.text_primary};
+            letter-spacing: -0.5px;
+        """)
+        greeting_layout.addWidget(title)
+
+        subtitle = QLabel("Track your job search progress and discover opportunities")
+        subtitle.setStyleSheet(f"color: {c.text_secondary}; font-size: 15px;")
+        greeting_layout.addWidget(subtitle)
+
+        header_layout.addWidget(greeting_container)
+        header_layout.addStretch()
+
+        # Date display
+        date_label = QLabel(datetime.now().strftime("%A, %B %d"))
+        date_label.setStyleSheet(f"""
+            color: {c.text_muted};
+            font-size: 14px;
+            padding: 8px 16px;
+            background-color: {c.bg_secondary};
+            border-radius: 8px;
+            border: 1px solid {c.border_light};
+        """)
+        header_layout.addWidget(date_label)
+
+        layout.addWidget(header_widget)
+
+        # Quick action cards - Stitch style grid
+        actions_label = QLabel("Quick Actions")
+        actions_label.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 18px;
+            font-weight: 600;
+        """)
+        layout.addWidget(actions_label)
+
+        actions_grid = QGridLayout()
+        actions_grid.setSpacing(16)
+        for _col in range(3):
+            actions_grid.setColumnStretch(_col, 1)
+
+        # Action cards data
+        action_cards = [
+            {
+                'icon': '⌕',
+                'title': 'Start Search',
+                'desc': 'Find your next opportunity',
+                'color': c.primary,
+                'action': lambda: self._on_navigation_changed('jobs')
+            },
+            {
+                'icon': '✦',
+                'title': 'Optimize CV',
+                'desc': 'AI-powered resume help',
+                'color': c.accent,
+                'action': self._open_cv_optimizer
+            },
+            {
+                'icon': '◫',
+                'title': 'Track Apps',
+                'desc': 'Monitor applications',
+                'color': c.success,
+                'action': self._open_application_tracker
+            },
+            {
+                'icon': '◔',
+                'title': 'Analytics',
+                'desc': 'View your insights',
+                'color': c.info,
+                'action': lambda: self._on_navigation_changed('analytics')
+            },
+            {
+                'icon': '⟳',
+                'title': 'Pipeline',
+                'desc': 'Batch process job URLs',
+                'color': c.warning,
+                'action': lambda: self._on_navigation_changed('pipeline')
+            },
+            {
+                'icon': '▶',
+                'title': 'Interview Prep',
+                'desc': 'STAR stories & company intel',
+                'color': '#10b981',
+                'action': lambda: self._on_navigation_changed('interview')
+            },
+        ]
+
+        for _idx, card_data in enumerate(action_cards):
+            card = self._create_action_card(
+                card_data['icon'],
+                card_data['title'],
+                card_data['desc'],
+                card_data['color'],
+                card_data['action']
+            )
+            actions_grid.addWidget(card, _idx // 3, _idx % 3)
+
+        layout.addLayout(actions_grid)
+
+        # Main content area - two columns
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(20)
+
+        # Left column - Recent Activity
+        left_column = QWidget()
+        left_column.setStyleSheet("background: transparent;")
+        left_layout = QVBoxLayout(left_column)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(16)
+
+        activity_header = QLabel("Recent Activity")
+        activity_header.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 18px;
+            font-weight: 600;
+        """)
+        left_layout.addWidget(activity_header)
+
+        # Activity card
+        activity_card = QFrame()
+        activity_card.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+            }}
+        """)
+        activity_card_layout = QVBoxLayout(activity_card)
+        activity_card_layout.setContentsMargins(20, 20, 20, 20)
+        activity_card_layout.setSpacing(12)
+
+        # Activity items (placeholder - will be populated dynamically)
+        self._activity_container = QVBoxLayout()
+        self._activity_container.setSpacing(8)
+
+        activity_card_layout.addLayout(self._activity_container)
+
+        # View all button
+        view_all_btn = QPushButton("View All Activity →")
+        view_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        view_all_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: transparent;
+                border: none;
+                color: {c.primary};
+                font-size: 13px;
+                font-weight: 600;
+                padding: 8px 0;
+                text-align: left;
+            }}
+            QPushButton:hover {{
+                color: {c.primary_hover};
+            }}
+        """)
+        activity_card_layout.addWidget(view_all_btn)
+
+        left_layout.addWidget(activity_card)
+        left_layout.addStretch()
+        content_layout.addWidget(left_column, 1)
+
+        # Right column - Job Market Insights
+        right_column = QWidget()
+        right_column.setStyleSheet("background: transparent;")
+        right_layout = QVBoxLayout(right_column)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(16)
+
+        insights_header = QLabel("Job Market Insights")
+        insights_header.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 18px;
+            font-weight: 600;
+        """)
+        right_layout.addWidget(insights_header)
+
+        # Insights card
+        insights_card = QFrame()
+        insights_card.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+            }}
+        """)
+        insights_card_layout = QVBoxLayout(insights_card)
+        insights_card_layout.setContentsMargins(20, 20, 20, 20)
+        insights_card_layout.setSpacing(16)
+
+        # Trending skills
+        trending_label = QLabel("Top Skills in Demand")
+        trending_label.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 14px;
+            font-weight: 600;
+        """)
+        insights_card_layout.addWidget(trending_label)
+
+        # Skills tags
+        skills_container = QWidget()
+        skills_container.setStyleSheet("background: transparent;")
+        skills_layout = FlowLayout(skills_container, 0, 8, 8)
+
+        trending_skills = ['Python', 'React', 'AWS', 'Machine Learning', 'TypeScript']
+        for skill in trending_skills:
+            skill_tag = QLabel(skill)
+            skill_tag.setStyleSheet(f"""
+                background-color: rgba(100, 103, 242, 0.15);
+                color: {c.primary};
+                padding: 6px 12px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 500;
+            """)
+            skill_tag.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            skills_layout.addWidget(skill_tag)
+
+        insights_card_layout.addWidget(skills_container)
+
+        # Stats preview
+        stats_divider = QFrame()
+        stats_divider.setFrameShape(QFrame.Shape.HLine)
+        stats_divider.setStyleSheet(f"background-color: {c.border_light};")
+        stats_divider.setFixedHeight(1)
+        insights_card_layout.addWidget(stats_divider)
+
+        stats_label = QLabel("Your Progress")
+        stats_label.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 14px;
+            font-weight: 600;
+        """)
+        insights_card_layout.addWidget(stats_label)
+
+        # Mini stats row
+        stats_row = QHBoxLayout()
+        stats_row.setSpacing(24)
+
+        stat_items = [
+            (str(len(self._jobs)), 'Jobs Found', c.info),
+            (str(len(self._applications)), 'Applied', c.success),
+            ('0', 'Interviews', c.warning),
+        ]
+
+        for value, label, color in stat_items:
+            stat_widget = QWidget()
+            stat_widget.setStyleSheet("background: transparent;")
+            stat_layout = QVBoxLayout(stat_widget)
+            stat_layout.setContentsMargins(0, 0, 0, 0)
+            stat_layout.setSpacing(4)
+
+            value_label = QLabel(value)
+            value_label.setStyleSheet(f"""
+                color: {c.text_primary};
+                font-size: 24px;
+                font-weight: 700;
+            """)
+            stat_layout.addWidget(value_label)
+
+            name_label = QLabel(label)
+            name_label.setStyleSheet(f"""
+                color: {c.text_muted};
+                font-size: 12px;
+            """)
+            stat_layout.addWidget(name_label)
+
+            stats_row.addWidget(stat_widget)
+
+        stats_row.addStretch()
+        insights_card_layout.addLayout(stats_row)
+
+        right_layout.addWidget(insights_card)
+        right_layout.addStretch()
+        content_layout.addWidget(right_column, 1)
+
+        layout.addLayout(content_layout, 1)
+
+        # Mini analytics (keep for compatibility)
+        self._dashboard_analytics = AnalyticsDashboard(
+            data={'jobs': self._jobs, 'applications': self._applications}
+        )
+        self._dashboard_analytics.setVisible(False)  # Hidden by default
+
+        return page
+
+    def _create_action_card(self, icon: str, title: str, desc: str, color: str, action) -> QFrame:
+        """Create a quick action card - Stitch style"""
+        c = Theme.get_colors()
+
+        card = QFrame()
+        card.setCursor(Qt.CursorShape.PointingHandCursor)
+        card.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+                padding: 20px;
+            }}
+            .QFrame:hover {{
+                border-color: {color}60;
+                background-color: {c.bg_hover};
+            }}
+        """)
+        card.setMinimumHeight(140)
+
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        # Icon
+        icon_label = QLabel(icon)
+        icon_label.setStyleSheet(f"""
+            font-size: 28px;
+            color: {color};
+            background: transparent;
+        """)
+        layout.addWidget(icon_label)
+
         # Title
-        title = QLabel("Job Hunter Bot")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title.setStyleSheet("font-size: 32px; font-weight: bold; margin: 20px; color: #2c3e50;")
-        main_layout.addWidget(title)
-        
-        # Search widget
-        self.search_widget = JobSearchWidget()
-        self.search_widget.search_requested.connect(self.search_jobs)
-        main_layout.addWidget(self.search_widget)
-        
-        # Status and progress
-        self.status_label = QLabel("Ready to search for jobs...")
-        main_layout.addWidget(self.status_label)
-        
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setVisible(False)
-        main_layout.addWidget(self.progress_bar)
-        
-        # Job results tabs
-        self.tab_widget = QTabWidget()
-        
-        # All Jobs tab
-        self.all_jobs_table = JobTableWidget()
-        self.tab_widget.addTab(self.all_jobs_table, "All Jobs")
-        
-        # IT Jobs tab
-        self.it_jobs_table = JobTableWidget()
-        self.tab_widget.addTab(self.it_jobs_table, "IT/Programming")
-        
-        # Civil Engineering tab
-        self.civil_jobs_table = JobTableWidget()
-        self.tab_widget.addTab(self.civil_jobs_table, "Civil Engineering")
-        
-        # Freelance tab
-        self.freelance_jobs_table = JobTableWidget()
-        self.tab_widget.addTab(self.freelance_jobs_table, "Freelance")
-        
-        main_layout.addWidget(self.tab_widget)
-        
-        # Menu setup
-        self.setup_menus()
-    
-    def setup_menus(self):
+        title_label = QLabel(title)
+        title_label.setStyleSheet(f"""
+            font-size: 16px;
+            font-weight: 600;
+            color: {c.text_primary};
+            background: transparent;
+        """)
+        layout.addWidget(title_label)
+
+        # Description
+        desc_label = QLabel(desc)
+        desc_label.setWordWrap(True)
+        desc_label.setStyleSheet(f"""
+            font-size: 13px;
+            color: {c.text_secondary};
+            background: transparent;
+        """)
+        layout.addWidget(desc_label)
+
+        layout.addStretch()
+
+        # Make card clickable
+        card.mousePressEvent = lambda e: action()
+
+        return card
+
+    def _create_activity_item(self, icon: str, title: str, desc: str, time: str, color: str) -> QWidget:
+        """Create an activity timeline item"""
+        c = Theme.get_colors()
+
+        item = QWidget()
+        item.setStyleSheet("background: transparent;")
+        layout = QHBoxLayout(item)
+        layout.setContentsMargins(0, 8, 0, 8)
+        layout.setSpacing(12)
+
+        # Icon with colored background
+        icon_container = QLabel(icon)
+        icon_container.setFixedSize(36, 36)
+        icon_container.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon_container.setStyleSheet(f"""
+            background-color: {color}20;
+            color: {color};
+            border-radius: 8px;
+            font-size: 16px;
+        """)
+        layout.addWidget(icon_container)
+
+        # Content
+        content_widget = QWidget()
+        content_widget.setStyleSheet("background: transparent;")
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(2)
+
+        title_label = QLabel(title)
+        title_label.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 13px;
+            font-weight: 600;
+            background: transparent;
+        """)
+        content_layout.addWidget(title_label)
+
+        desc_label = QLabel(desc)
+        desc_label.setStyleSheet(f"""
+            color: {c.text_secondary};
+            font-size: 12px;
+            background: transparent;
+        """)
+        content_layout.addWidget(desc_label)
+
+        layout.addWidget(content_widget, 1)
+
+        # Time
+        time_label = QLabel(time)
+        time_label.setStyleSheet(f"""
+            color: {c.text_muted};
+            font-size: 11px;
+            background: transparent;
+        """)
+        layout.addWidget(time_label)
+
+        return item
+
+    def _create_jobs_page(self) -> QWidget:
+        """Create jobs search page - Stitch Design"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        # Header with title and search status
+        header_layout = QHBoxLayout()
+        header_layout.setSpacing(16)
+
+        page_title = QLabel("Job Search")
+        page_title.setStyleSheet(f"""
+            font-size: 24px;
+            font-weight: 700;
+            color: {c.text_primary};
+            letter-spacing: -0.5px;
+        """)
+        header_layout.addWidget(page_title)
+
+        header_layout.addStretch()
+
+        # Results count badge
+        self._jobs_count_label = QLabel("0 jobs found")
+        self._jobs_count_label.setStyleSheet(f"""
+            color: {c.text_secondary};
+            font-size: 14px;
+            padding: 6px 12px;
+            background-color: {c.bg_secondary};
+            border-radius: 8px;
+            border: 1px solid {c.border_light};
+        """)
+        header_layout.addWidget(self._jobs_count_label)
+
+        self._loading_spinner = LoadingSpinner(size=20)
+        self._loading_spinner.stop()
+        header_layout.addWidget(self._loading_spinner)
+
+        layout.addLayout(header_layout)
+
+        # Search bar - Stitch style compact search
+        self._search_widget = AdvancedSearchWidget(expanded=False)
+        self._search_widget.search_requested.connect(self._start_search)
+        layout.addWidget(self._search_widget)
+
+        # Split view for jobs list and details
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setStyleSheet(f"""
+            QSplitter::handle {{
+                background-color: transparent;
+                width: 16px;
+            }}
+        """)
+
+        # Jobs list container - Stitch style
+        list_container = QFrame()
+        list_container.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+            }}
+        """)
+        list_layout = QVBoxLayout(list_container)
+        list_layout.setContentsMargins(16, 16, 16, 16)
+        list_layout.setSpacing(12)
+
+        # List header with filters
+        list_header = QHBoxLayout()
+        list_header.setSpacing(8)
+
+        list_title = QLabel("Results")
+        list_title.setStyleSheet(f"""
+            font-weight: 600;
+            font-size: 14px;
+            color: {c.text_primary};
+        """)
+        list_header.addWidget(list_title)
+
+        list_header.addStretch()
+
+        # Evaluate selected job button
+        evaluate_btn = QPushButton("⊕ Evaluate Job")
+        evaluate_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        evaluate_btn.setToolTip("Score selected job using A-F+G evaluation engine")
+        evaluate_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px solid {c.border_light};
+                border-radius: 6px;
+                padding: 6px 12px;
+                color: {c.text_secondary};
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {c.bg_hover};
+                border-color: {c.primary};
+                color: {c.primary};
+            }}
+        """)
+        evaluate_btn.clicked.connect(self._evaluate_selected_job)
+        list_header.addWidget(evaluate_btn)
+
+        # ATS API Scan button
+        ats_btn = QPushButton("⟳ ATS Scan")
+        ats_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        ats_btn.setToolTip("Scan ATS platforms (Greenhouse, Lever, Ashby) without browser")
+        ats_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px solid {c.border_light};
+                border-radius: 6px;
+                padding: 6px 12px;
+                color: {c.text_secondary};
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {c.bg_hover};
+                border-color: {c.warning};
+                color: {c.warning};
+            }}
+        """)
+        ats_btn.clicked.connect(self._run_ats_scan)
+        list_header.addWidget(ats_btn)
+
+        # Sort dropdown placeholder
+        sort_btn = QPushButton("Sort by: Relevance ▾")
+        sort_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        sort_btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: transparent;
+                border: 1px solid {c.border_light};
+                border-radius: 6px;
+                padding: 6px 12px;
+                color: {c.text_secondary};
+                font-size: 12px;
+            }}
+            QPushButton:hover {{
+                background-color: {c.bg_hover};
+            }}
+        """)
+        sort_btn.clicked.connect(self._sort_jobs)
+        list_header.addWidget(sort_btn)
+
+        list_layout.addLayout(list_header)
+
+        # Jobs table with modern styling
+        self._jobs_table = JobTableWidget()
+        self._jobs_table.job_selected.connect(self._on_job_selected)
+        self._jobs_table.job_double_clicked.connect(self._on_job_double_clicked)
+        self._jobs_table.setStyleSheet(f"""
+            QTableWidget {{
+                background-color: transparent;
+                border: none;
+                gridline-color: {c.border_light};
+            }}
+            QTableWidget::item {{
+                padding: 12px 8px;
+                border-bottom: 1px solid {c.border_light};
+            }}
+            QTableWidget::item:selected {{
+                background-color: rgba(100, 103, 242, 0.15);
+                color: {c.text_primary};
+            }}
+            QTableWidget::item:hover {{
+                background-color: {c.bg_hover};
+            }}
+            QHeaderView::section {{
+                background-color: {c.bg_tertiary};
+                color: {c.text_secondary};
+                padding: 12px 8px;
+                border: none;
+                font-weight: 600;
+                font-size: 11px;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+            }}
+        """)
+        list_layout.addWidget(self._jobs_table)
+
+        splitter.addWidget(list_container)
+
+        # Job details panel - Stitch style
+        details_container = QFrame()
+        details_container.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+            }}
+        """)
+
+        self._job_details = JobDetailsPanel()
+        self._job_details.apply_clicked.connect(self._on_apply_job)
+        self._job_details.bookmark_clicked.connect(self._on_bookmark_job)
+        self._job_details.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
+
+        details_layout = QVBoxLayout(details_container)
+        details_layout.setContentsMargins(0, 0, 0, 0)
+        details_layout.addWidget(self._job_details)
+
+        splitter.addWidget(details_container)
+
+        # Set splitter sizes (40% list, 60% details)
+        splitter.setChildrenCollapsible(False)
+        list_container.setMinimumWidth(400)
+        details_container.setMinimumWidth(320)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+        splitter.setSizes([620, 420])
+
+        layout.addWidget(splitter, 1)
+
+        return page
+
+    def _create_applications_page(self):
+        """Applications page: header + status board (one column per status)"""
+        c = Theme.get_colors()
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(20)
+
+        header = QHBoxLayout()
+        header.setSpacing(16)
+        title = QLabel("Applications")
+        title.setStyleSheet(f"font-size: 24px; font-weight: 700; color: {c.text_primary};")
+        header.addWidget(title)
+        header.addStretch()
+        manage_btn = QPushButton("Manage Applications")
+        manage_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        manage_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {c.primary}; color: white; border: none;
+                border-radius: 10px; padding: 10px 20px; font-weight: 600; font-size: 13px;
+            }}
+            QPushButton:hover {{ background: {c.primary_hover}; }}
+        """)
+        manage_btn.clicked.connect(self._open_application_tracker)
+        header.addWidget(manage_btn)
+        layout.addLayout(header)
+
+        # Board lives in a horizontally scrollable area so columns never overlap
+        board_host = QWidget()
+        self._application_board = QHBoxLayout(board_host)
+        self._application_board.setContentsMargins(0, 0, 0, 0)
+        self._application_board.setSpacing(16)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.viewport().setStyleSheet("background: transparent;")
+        scroll.setWidget(board_host)
+        layout.addWidget(scroll, 1)
+        return page
+
+    def _refresh_application_board(self):
+        c = Theme.get_colors()
+        while self._application_board.count():
+            item = self._application_board.takeAt(0)
+            widget = item.widget()
+            if widget:
+                widget.hide()
+                widget.setParent(None)
+                widget.deleteLater()
+
+        groups = {}
+        for application in self._applications:
+            groups.setdefault(application.get('status', 'draft'), []).append(application)
+
+        if not groups:
+            empty = QFrame()
+            empty.setStyleSheet(f"""
+                .QFrame {{ background-color: {c.bg_secondary};
+                    border: 1px dashed {c.border_light}; border-radius: 16px; }}
+            """)
+            box = QVBoxLayout(empty)
+            box.setContentsMargins(24, 48, 24, 48)
+            msg = QLabel("No applications yet")
+            msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            msg.setStyleSheet(f"font-size: 16px; font-weight: 600; color: {c.text_primary};")
+            hint = QLabel("Add one with \"Manage Applications\" to start tracking.")
+            hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            hint.setStyleSheet(f"font-size: 13px; color: {c.text_muted};")
+            box.addWidget(msg)
+            box.addWidget(hint)
+            self._application_board.addWidget(empty, 1)
+            return
+
+        for status, applications in groups.items():
+            frame = QFrame()
+            frame.setMinimumWidth(240)
+            frame.setStyleSheet(f"""
+                .QFrame {{ background-color: {c.bg_secondary};
+                    border: 1px solid {c.border_light}; border-radius: 12px; }}
+            """)
+            column = QVBoxLayout(frame)
+            column.setContentsMargins(14, 14, 14, 14)
+            column.setSpacing(10)
+            heading = QLabel(f"{status.replace('_', ' ').title()} ({len(applications)})")
+            heading.setStyleSheet(f"font-size: 14px; font-weight: 600; color: {c.text_primary};")
+            column.addWidget(heading)
+            for application in applications:
+                button = QPushButton(
+                    f"{application.get('job_title', 'Untitled')}\n{application.get('company', '')}")
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setStyleSheet(f"""
+                    QPushButton {{ text-align: left; padding: 10px 12px;
+                        background: {c.bg_tertiary}; color: {c.text_primary};
+                        border: 1px solid {c.border_light}; border-radius: 8px; font-size: 13px; }}
+                    QPushButton:hover {{ background: {c.bg_hover}; }}
+                """)
+                button.clicked.connect(self._open_application_tracker)
+                column.addWidget(button)
+            column.addStretch()
+            self._application_board.addWidget(frame, 1)
+
+    def _create_kanban_column(self, name: str, color: str, count: int) -> QFrame:
+        """Create a Kanban column preview"""
+        c = Theme.get_colors()
+
+        col = QFrame()
+        col.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_primary};
+                border: 1px solid {c.border_light};
+                border-radius: 12px;
+            }}
+        """)
+        col.setMinimumHeight(200)
+
+        layout = QVBoxLayout(col)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(12)
+
+        # Header
+        header = QHBoxLayout()
+
+        title = QLabel(name)
+        title.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 14px;
+            font-weight: 600;
+        """)
+        header.addWidget(title)
+
+        header.addStretch()
+
+        count_badge = QLabel(str(count))
+        count_badge.setStyleSheet(f"""
+            background-color: {color}20;
+            color: {color};
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+        """)
+        header.addWidget(count_badge)
+
+        layout.addLayout(header)
+
+        # Placeholder for cards
+        placeholder = QLabel("Drop applications here" if count == 0 else "")
+        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        placeholder.setStyleSheet(f"""
+            color: {c.text_muted};
+            font-size: 12px;
+            padding: 20px;
+        """)
+        layout.addWidget(placeholder)
+
+        layout.addStretch()
+
+        return col
+
+    def _create_analytics_page(self) -> QWidget:
+        """Create analytics page"""
+        self._analytics_dashboard = AnalyticsDashboard(
+            data={'jobs': self._jobs, 'applications': self._applications}
+        )
+        return self._analytics_dashboard
+
+    def _create_cv_page(self) -> QWidget:
+        """Create CV optimizer page - Stitch Design Teaser"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(24)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        # Header
+        header_layout = QHBoxLayout()
+        title = QLabel("AI CV Optimizer")
+        title.setStyleSheet(f"""
+            font-size: 24px;
+            font-weight: 700;
+            color: {c.text_primary};
+            letter-spacing: -0.5px;
+        """)
+        header_layout.addWidget(title)
+
+        # Pro badge
+        pro_badge = QLabel("✦ AI-Powered")
+        pro_badge.setStyleSheet(f"""
+            background-color: rgba(139, 92, 246, 0.15);
+            color: {c.accent};
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        """)
+        header_layout.addWidget(pro_badge)
+
+        header_layout.addStretch()
+
+        open_btn = QPushButton("Launch Optimizer →")
+        open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        open_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        open_btn.clicked.connect(self._open_cv_optimizer)
+        header_layout.addWidget(open_btn)
+
+        layout.addLayout(header_layout)
+
+        # Main content - two column layout
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(20)
+
+        # Left column - Feature showcase
+        left_col = QFrame()
+        left_col.setStyleSheet(f"""
+            .QFrame {{
+                background-color: {c.bg_secondary};
+                border: 1px solid {c.border_light};
+                border-radius: 16px;
+            }}
+        """)
+        left_layout = QVBoxLayout(left_col)
+        left_layout.setContentsMargins(24, 24, 24, 24)
+        left_layout.setSpacing(20)
+
+        # Feature header
+        feature_header = QLabel("Supercharge Your Applications")
+        feature_header.setStyleSheet(f"""
+            color: {c.text_primary};
+            font-size: 18px;
+            font-weight: 600;
+        """)
+        left_layout.addWidget(feature_header)
+
+        desc = QLabel("Our AI analyzes job descriptions and tailors your CV to highlight "
+                     "the most relevant skills and experience.")
+        desc.setStyleSheet(f"color: {c.text_secondary}; font-size: 14px;")
+        desc.setWordWrap(True)
+        left_layout.addWidget(desc)
+
+        # Features list with icons
+        features = [
+            ('✓', 'Keyword Optimization', 'Match your CV to job requirements', c.success),
+            ('✓', 'ATS-Friendly Format', 'Use readable, structured CV text', c.success),
+            ('✓', 'Cover Letter Generator', 'Personalized letters for each role', c.success),
+            ('✓', 'Skills Gap Analysis', 'Identify areas for improvement', c.success),
+        ]
+
+        for icon, title, desc, color in features:
+            feature_item = QWidget()
+            feature_item.setStyleSheet("background: transparent;")
+            feature_layout = QHBoxLayout(feature_item)
+            feature_layout.setContentsMargins(0, 8, 0, 8)
+            feature_layout.setSpacing(12)
+
+            icon_label = QLabel(icon)
+            icon_label.setFixedSize(24, 24)
+            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_label.setStyleSheet(f"""
+                background-color: {color}20;
+                color: {color};
+                border-radius: 4px;
+                font-size: 14px;
+                font-weight: 700;
+            """)
+            feature_layout.addWidget(icon_label)
+
+            text_widget = QWidget()
+            text_widget.setStyleSheet("background: transparent;")
+            text_layout = QVBoxLayout(text_widget)
+            text_layout.setContentsMargins(0, 0, 0, 0)
+            text_layout.setSpacing(2)
+
+            title_label = QLabel(title)
+            title_label.setStyleSheet(f"""
+                color: {c.text_primary};
+                font-size: 14px;
+                font-weight: 600;
+            """)
+            text_layout.addWidget(title_label)
+
+            desc_label = QLabel(desc)
+            desc_label.setStyleSheet(f"""
+                color: {c.text_secondary};
+                font-size: 12px;
+            """)
+            text_layout.addWidget(desc_label)
+
+            feature_layout.addWidget(text_widget, 1)
+
+            left_layout.addWidget(feature_item)
+
+        left_layout.addStretch()
+        content_layout.addWidget(left_col, 1)
+
+        # Right column - Preview/CTA
+        right_col = QFrame()
+        right_col.setStyleSheet(f"""
+            .QFrame {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 rgba(100, 103, 242, 0.15),
+                    stop:1 rgba(139, 92, 246, 0.15));
+                border: 1px solid {c.primary}40;
+                border-radius: 16px;
+            }}
+        """)
+        right_layout = QVBoxLayout(right_col)
+        right_layout.setContentsMargins(24, 24, 24, 24)
+        right_layout.setSpacing(20)
+        right_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        # Match score preview
+        score_label = QLabel("Match Score")
+        score_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        score_label.setStyleSheet(f"""
+            color: {c.text_secondary};
+            font-size: 14px;
+        """)
+        right_layout.addWidget(score_label)
+
+        # Large score display
+        score_value = QLabel("—")
+        score_value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        score_value.setStyleSheet(f"""
+            color: {c.primary};
+            font-size: 64px;
+            font-weight: 700;
+        """)
+        right_layout.addWidget(score_value)
+
+        score_desc = QLabel("Run an optimization to review tailored content")
+        score_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        score_desc.setStyleSheet(f"""
+            color: {c.text_muted};
+            font-size: 13px;
+        """)
+        right_layout.addWidget(score_desc)
+
+        # Divider
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        divider.setStyleSheet(f"background-color: {c.border_light};")
+        divider.setFixedHeight(1)
+        right_layout.addWidget(divider)
+
+        # Stats
+        stats_widget = QWidget()
+        stats_widget.setStyleSheet("background: transparent;")
+        stats_layout_inner = QHBoxLayout(stats_widget)
+        stats_layout_inner.setSpacing(32)
+
+        for value, label in [('PDF', 'Export'), ('DOCX', 'Export')]:
+            stat = QWidget()
+            stat.setStyleSheet("background: transparent;")
+            stat_layout = QVBoxLayout(stat)
+            stat_layout.setContentsMargins(0, 0, 0, 0)
+            stat_layout.setSpacing(4)
+            stat_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            stat_value = QLabel(value)
+            stat_value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            stat_value.setStyleSheet(f"""
+                color: {c.text_primary};
+                font-size: 20px;
+                font-weight: 700;
+            """)
+            stat_layout.addWidget(stat_value)
+
+            stat_label = QLabel(label)
+            stat_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            stat_label.setStyleSheet(f"""
+                color: {c.text_muted};
+                font-size: 12px;
+            """)
+            stat_layout.addWidget(stat_label)
+
+            stats_layout_inner.addWidget(stat)
+
+        right_layout.addWidget(stats_widget)
+
+        # CTA button
+        cta_btn = QPushButton("✦ Start Optimizing")
+        cta_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        cta_btn.setMinimumHeight(48)
+        cta_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {c.primary_gradient};
+                color: white;
+                border: none;
+                border-radius: 12px;
+                font-size: 15px;
+                font-weight: 600;
+                padding: 12px 24px;
+            }}
+            QPushButton:hover {{
+                background-color: {c.primary_hover};
+            }}
+        """)
+        cta_btn.clicked.connect(self._open_cv_optimizer)
+        right_layout.addWidget(cta_btn)
+
+        content_layout.addWidget(right_col, 1)
+
+        layout.addLayout(content_layout, 1)
+
+        return page
+
+    # ------------------------------------------------------------------ #
+    #  Pipeline Page                                                       #
+    # ------------------------------------------------------------------ #
+    def _create_pipeline_page(self) -> QWidget:
+        """Create batch pipeline page for URL processing"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        # Header
+        header = QHBoxLayout()
+        title = QLabel("Job Pipeline")
+        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        header.addWidget(title)
+        header.addStretch()
+
+        add_btn = QPushButton("+ Add URLs")
+        add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        add_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        add_btn.clicked.connect(self._pipeline_add_urls)
+        header.addWidget(add_btn)
+
+        process_btn = QPushButton("⟳ Process All")
+        process_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        process_btn.setStyleSheet(StyleSheets.get_button_style("secondary") if hasattr(StyleSheets, 'get_button_style') else "")
+        process_btn.clicked.connect(self._pipeline_process)
+        header.addWidget(process_btn)
+
+        layout.addLayout(header)
+
+        # Stats row
+        self._pipeline_stats_widget = QWidget()
+        self._pipeline_stats_widget.setStyleSheet("background: transparent;")
+        stats_row = QHBoxLayout(self._pipeline_stats_widget)
+        stats_row.setContentsMargins(0, 0, 0, 0)
+        stats_row.setSpacing(16)
+
+        stat_defs = [
+            ('_pl_pending', 'Pending', c.warning),
+            ('_pl_completed', 'Completed', c.success),
+            ('_pl_expired', 'Expired', c.error),
+            ('_pl_skipped', 'Skipped', c.text_muted),
+        ]
+        for attr, label, color in stat_defs:
+            card = QFrame()
+            card.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:12px;}}""")
+            cl = QVBoxLayout(card)
+            cl.setContentsMargins(16, 12, 16, 12)
+            val = QLabel("—")
+            val.setStyleSheet(f"color:{color};font-size:22px;font-weight:700;")
+            setattr(self, attr, val)
+            cl.addWidget(val)
+            lbl = QLabel(label)
+            lbl.setStyleSheet(f"color:{c.text_muted};font-size:12px;")
+            cl.addWidget(lbl)
+            stats_row.addWidget(card)
+
+        stats_row.addStretch()
+        layout.addWidget(self._pipeline_stats_widget)
+
+        # Results table
+        table_container = QFrame()
+        table_container.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:16px;}}""")
+        tl = QVBoxLayout(table_container)
+        tl.setContentsMargins(16, 16, 16, 16)
+
+        self._pipeline_table = QTableWidget()
+        self._pipeline_table.setColumnCount(5)
+        self._pipeline_table.setHorizontalHeaderLabels(["URL", "Status", "Score", "Title", "Added"])
+        self._pipeline_table.setAlternatingRowColors(True)
+        self._pipeline_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._pipeline_table.horizontalHeader().setStretchLastSection(True)
+        self._pipeline_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        tl.addWidget(self._pipeline_table)
+
+        layout.addWidget(table_container, 1)
+
+        return page
+
+    def _refresh_pipeline_stats(self):
+        """Reload pipeline stats from DB"""
+        if not self.pipeline_manager:
+            return
+        try:
+            stats = self.pipeline_manager.get_stats()
+            by_status = stats.get('by_status', {})
+            self._pl_pending.setText(str(by_status.get('pending', 0)))
+            self._pl_completed.setText(str(by_status.get('completed', 0)))
+            self._pl_expired.setText(str(by_status.get('expired', 0)))
+            self._pl_skipped.setText(str(by_status.get('skipped', 0)))
+
+            entries = self.pipeline_manager.get_entries()
+            self._pipeline_table.setRowCount(len(entries))
+            for i, entry in enumerate(entries):
+                self._pipeline_table.setItem(i, 0, QTableWidgetItem(entry.url))
+                self._pipeline_table.setItem(i, 1, QTableWidgetItem(
+                    entry.status.value if hasattr(entry.status, 'value') else str(entry.status)
+                ))
+                score = entry.evaluation_score
+                self._pipeline_table.setItem(i, 2, QTableWidgetItem(f"{score:.2f}" if score else "—"))
+                self._pipeline_table.setItem(i, 3, QTableWidgetItem(entry.title))
+                self._pipeline_table.setItem(i, 4, QTableWidgetItem(str(entry.added_at)[:10]))
+        except Exception as e:
+            self.logger.warning(f"Pipeline refresh error: {e}")
+
+    def _pipeline_add_urls(self):
+        """Open dialog to paste job URLs into pipeline"""
+        text, ok = QInputDialog.getMultiLineText(
+            self, "Add Job URLs",
+            "Paste one URL per line:",
+            ""
+        )
+        if ok and text.strip() and self.pipeline_manager:
+            urls = [u.strip() for u in text.strip().splitlines() if u.strip()]
+            result = self.pipeline_manager.add_urls(urls)
+            added = sum(1 for v in result.values() if v)
+            QMessageBox.information(self, "Pipeline", f"Added {added} new URLs to pipeline.")
+            self._refresh_pipeline_stats()
+
+    def _pipeline_process(self):
+        """Process pending pipeline entries"""
+        if not self.pipeline_manager:
+            QMessageBox.warning(self, "Pipeline", "Pipeline manager not initialized.")
+            return
+        self._status_label.setText("Processing pipeline…")
+        try:
+            from core.database.models import UserProfile
+            name = self._user_profile.get('name', 'User')
+            email = self._user_profile.get('email', 'user@example.com')
+            skills = self._user_profile.get('skills', [])
+            profile = UserProfile(name=name, email=email, skills=skills)
+            api_key = os.getenv('OPENAI_API_KEY')
+            self._run_task(
+                lambda: self.pipeline_manager.process_pipeline(user_profile=profile, openai_api_key=api_key),
+                lambda results: (self._status_label.setText(f"Pipeline: processed {len(results)} entries"), self._refresh_pipeline_stats())
+            )
+        except Exception as e:
+            self._status_label.setText(f"Pipeline error: {e}")
+            self.logger.error(f"Pipeline process error: {e}", exc_info=True)
+
+    # ------------------------------------------------------------------ #
+    #  Interview Prep Page                                                 #
+    # ------------------------------------------------------------------ #
+    def _create_interview_page(self) -> QWidget:
+        """Create interview preparation page"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        header = QHBoxLayout()
+        title = QLabel("Interview Prep")
+        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        header.addWidget(title)
+
+        badge = QLabel("▶ STAR Stories")
+        badge.setStyleSheet(f"background:rgba(16,185,129,0.15);color:#10b981;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;")
+        header.addWidget(badge)
+        header.addStretch()
+
+        gen_btn = QPushButton("Generate for Selected Job")
+        gen_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        gen_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        gen_btn.clicked.connect(self._generate_interview_prep)
+        header.addWidget(gen_btn)
+
+        layout.addLayout(header)
+
+        # Instructions card
+        info_card = QFrame()
+        info_card.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:12px;}}""")
+        il = QHBoxLayout(info_card)
+        il.setContentsMargins(20, 14, 20, 14)
+        info_text = QLabel("Select a job in Job Search, then click Generate to get STAR stories, company intel, and custom questions.")
+        info_text.setStyleSheet(f"color:{c.text_secondary};font-size:13px;")
+        info_text.setWordWrap(True)
+        il.addWidget(info_text)
+        layout.addWidget(info_card)
+
+        # STAR stories display
+        stories_container = QFrame()
+        stories_container.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:16px;}}""")
+        sl = QVBoxLayout(stories_container)
+        sl.setContentsMargins(20, 16, 20, 16)
+
+        stories_header = QLabel("STAR Stories")
+        stories_header.setStyleSheet(f"color:{c.text_primary};font-size:16px;font-weight:600;")
+        sl.addWidget(stories_header)
+
+        self._interview_text = QTextEdit()
+        self._interview_text.setReadOnly(True)
+        self._interview_text.setStyleSheet(f"""
+            QTextEdit{{
+                background:{c.bg_primary};
+                color:{c.text_primary};
+                border:1px solid {c.border_light};
+                border-radius:8px;
+                padding:12px;
+                font-size:13px;
+                font-family: 'SF Mono', 'Fira Code', monospace;
+            }}
+        """)
+        self._interview_text.setPlaceholderText("Interview preparation will appear here after generation…")
+        sl.addWidget(self._interview_text)
+
+        layout.addWidget(stories_container, 1)
+
+        return page
+
+    def _generate_interview_prep(self):
+        """Generate interview prep for the currently selected job"""
+        if not self.interview_prep:
+            QMessageBox.warning(self, "Interview Prep", "Interview prep module not initialized.")
+            return
+
+        job_dict = self._jobs_table.get_selected_job() if hasattr(self, '_jobs_table') else None
+        if not job_dict:
+            QMessageBox.information(self, "Interview Prep",
+                "Please select a job in Job Search first.")
+            return
+
+        self._status_label.setText("Generating interview prep…")
+        try:
+            from core.database.models import Job, Company, Location, JobType
+            company_raw = job_dict.get('company', 'Unknown')
+            company_name = company_raw.get('name', 'Unknown') if isinstance(company_raw, dict) else str(company_raw)
+            job_obj = Job(
+                title=job_dict.get('title', 'Unknown'),
+                company=Company(name=company_name),
+                location=Location(),
+                description=job_dict.get('description', ''),
+                url=job_dict.get('url', ''),
+                source=job_dict.get('source', 'Unknown'),
+                job_type=JobType.IT_PROGRAMMING,
+            )
+            self._run_task(lambda: self.interview_prep.generate_prep_report(job_obj),
+                           lambda report: (self._interview_text.setPlainText(report), self._status_label.setText("Interview prep ready")))
+        except Exception as e:
+            self._status_label.setText(f"Interview prep error: {e}")
+            self.logger.error(f"Interview prep error: {e}", exc_info=True)
+
+    # ------------------------------------------------------------------ #
+    #  Follow-ups Page                                                     #
+    # ------------------------------------------------------------------ #
+    def _create_followups_page(self) -> QWidget:
+        """Create follow-up tracking page"""
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setSpacing(16)
+        layout.setContentsMargins(0, 0, 0, 0)
+
+        c = Theme.get_colors()
+
+        header = QHBoxLayout()
+        title = QLabel("Follow-up Tracker")
+        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        header.addWidget(title)
+        header.addStretch()
+
+        refresh_btn = QPushButton("⟳ Refresh")
+        refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        refresh_btn.setStyleSheet(StyleSheets.get_button_style("secondary") if hasattr(StyleSheets, 'get_button_style') else "")
+        refresh_btn.clicked.connect(self._refresh_followups)
+        header.addWidget(refresh_btn)
+
+        layout.addLayout(header)
+
+        # Due now card
+        due_card = QFrame()
+        due_card.setStyleSheet(f""".QFrame{{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);border-radius:12px;}}""")
+        dl = QVBoxLayout(due_card)
+        dl.setContentsMargins(20, 14, 20, 14)
+
+        self._due_label = QLabel("Loading follow-ups…")
+        self._due_label.setStyleSheet(f"color:{c.warning};font-size:14px;font-weight:600;")
+        dl.addWidget(self._due_label)
+
+        layout.addWidget(due_card)
+
+        # Follow-ups table
+        table_container = QFrame()
+        table_container.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:16px;}}""")
+        tl = QVBoxLayout(table_container)
+        tl.setContentsMargins(16, 16, 16, 16)
+
+        tl_header = QHBoxLayout()
+        tl_title = QLabel("All Active Follow-ups")
+        tl_title.setStyleSheet(f"color:{c.text_primary};font-size:15px;font-weight:600;")
+        tl_header.addWidget(tl_title)
+        tl_header.addStretch()
+
+        gen_email_btn = QPushButton("✉ Generate Email")
+        gen_email_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        gen_email_btn.setStyleSheet(f"""
+            QPushButton{{background:transparent;border:1px solid {c.border_light};border-radius:6px;padding:6px 12px;color:{c.text_secondary};font-size:12px;}}
+            QPushButton:hover{{border-color:{c.primary};color:{c.primary};}}
+        """)
+        gen_email_btn.clicked.connect(self._generate_followup_email)
+        tl_header.addWidget(gen_email_btn)
+        tl.addLayout(tl_header)
+
+        self._followups_table = QTableWidget()
+        self._followups_table.setColumnCount(6)
+        self._followups_table.setHorizontalHeaderLabels(["Company", "Role", "Status", "Applied", "Due Date", "Days Left"])
+        self._followups_table.setAlternatingRowColors(True)
+        self._followups_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._followups_table.horizontalHeader().setStretchLastSection(True)
+        self._followups_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self._followups_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        tl.addWidget(self._followups_table)
+
+        layout.addWidget(table_container, 1)
+
+        # Email preview area
+        email_container = QFrame()
+        email_container.setStyleSheet(f""".QFrame{{background:{c.bg_secondary};border:1px solid {c.border_light};border-radius:16px;}}""")
+        el = QVBoxLayout(email_container)
+        el.setContentsMargins(16, 16, 16, 16)
+
+        email_title = QLabel("Email Template")
+        email_title.setStyleSheet(f"color:{c.text_primary};font-size:15px;font-weight:600;")
+        el.addWidget(email_title)
+
+        from PyQt6.QtWidgets import QTextEdit
+        self._email_text = QTextEdit()
+        self._email_text.setReadOnly(True)
+        self._email_text.setMaximumHeight(180)
+        self._email_text.setStyleSheet(f"""
+            QTextEdit{{
+                background:{c.bg_primary};
+                color:{c.text_primary};
+                border:1px solid {c.border_light};
+                border-radius:8px;
+                padding:10px;
+                font-size:13px;
+            }}
+        """)
+        self._email_text.setPlaceholderText("Select a follow-up and click Generate Email to see the template…")
+        el.addWidget(self._email_text)
+
+        layout.addWidget(email_container)
+
+        return page
+
+    def _refresh_followups(self):
+        """Reload follow-up data"""
+        if not self.followup_tracker:
+            return
+        try:
+            due = self.followup_tracker.get_due_followups()
+            all_active = self.followup_tracker.get_all_active()
+            self._followup_entries = all_active  # cache for email generation
+
+            if due:
+                self._due_label.setText(f"⚠ {len(due)} follow-up(s) due now")
+            else:
+                self._due_label.setText("✓ No follow-ups due today")
+
+            self._followups_table.setRowCount(len(all_active))
+            from datetime import date, datetime as dt
+            today = date.today()
+            for i, entry in enumerate(all_active):
+                self._followups_table.setItem(i, 0, QTableWidgetItem(entry.company))
+                self._followups_table.setItem(i, 1, QTableWidgetItem(entry.role))
+                self._followups_table.setItem(i, 2, QTableWidgetItem(entry.current_status))
+                applied = str(entry.applied_date or '')[:10]
+                self._followups_table.setItem(i, 3, QTableWidgetItem(applied))
+                due_date = entry.next_followup_date
+                self._followups_table.setItem(i, 4, QTableWidgetItem(str(due_date)[:10] if due_date else '—'))
+                if due_date:
+                    try:
+                        d = dt.fromisoformat(str(due_date)[:10]).date()
+                        days_left = (d - today).days
+                        self._followups_table.setItem(i, 5, QTableWidgetItem(
+                            f"{days_left}d" if days_left >= 0 else f"Overdue {-days_left}d"
+                        ))
+                    except Exception:
+                        self._followups_table.setItem(i, 5, QTableWidgetItem('—'))
+                else:
+                    self._followups_table.setItem(i, 5, QTableWidgetItem('—'))
+        except Exception as e:
+            self.logger.warning(f"Follow-up refresh error: {e}")
+
+    def _generate_followup_email(self):
+        """Generate follow-up email for selected row"""
+        if not self.followup_tracker:
+            return
+        row = self._followups_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Follow-ups", "Please select a follow-up row first.")
+            return
+        try:
+            entries = getattr(self, '_followup_entries', self.followup_tracker.get_all_active())
+            if row < len(entries):
+                entry = entries[row]
+                name = self._user_profile.get('name', 'Candidate')
+                msg = self.followup_tracker.generate_followup_message(entry, your_name=name)
+                self._email_text.setPlainText(msg)
+        except Exception as e:
+            self.logger.warning(f"Email gen error: {e}")
+
+    # ------------------------------------------------------------------ #
+    #  Job Evaluation & ATS Scan Actions                                   #
+    # ------------------------------------------------------------------ #
+    def _get_job_evaluator(self):
+        """Lazily create JobEvaluator with current user profile"""
+        if self.job_evaluator:
+            return self.job_evaluator
+        try:
+            from core.ai.job_evaluator import JobEvaluator
+            from core.database.models import UserProfile
+            name = self._user_profile.get('name', 'User')
+            email = self._user_profile.get('email', 'user@example.com')
+            skills = self._user_profile.get('skills', [])
+            profile = UserProfile(name=name, email=email, skills=skills)
+            api_key = os.getenv('OPENAI_API_KEY')
+            self.job_evaluator = JobEvaluator(profile, openai_api_key=api_key)
+        except Exception as e:
+            self.logger.warning(f"Could not create JobEvaluator: {e}")
+        return self.job_evaluator
+
+    def _evaluate_selected_job(self):
+        """Evaluate the currently selected job using A-F+G engine"""
+        evaluator = self._get_job_evaluator()
+        if not evaluator:
+            QMessageBox.warning(self, "Evaluate", "Job evaluator not initialized.")
+            return
+
+        job_dict = self._jobs_table.get_selected_job()
+        if not job_dict:
+            QMessageBox.information(self, "Evaluate", "Please select a job first.")
+            return
+
+        self._status_label.setText("Evaluating job…")
+        try:
+            from core.database.models import Job, Company, Location, JobType
+            # Convert dict to Job object
+            company_raw = job_dict.get('company', 'Unknown')
+            company_name = company_raw.get('name', 'Unknown') if isinstance(company_raw, dict) else str(company_raw)
+            location_raw = job_dict.get('location', '')
+            if isinstance(location_raw, dict):
+                loc_obj = Location(
+                    city=location_raw.get('city', ''),
+                    country=location_raw.get('country', ''),
+                    is_remote=location_raw.get('is_remote', False)
+                )
+            else:
+                loc_obj = Location(city=str(location_raw) if location_raw else '')
+
+            job_obj = Job(
+                title=job_dict.get('title', 'Unknown'),
+                company=Company(name=company_name),
+                location=loc_obj,
+                description=job_dict.get('description', ''),
+                url=job_dict.get('url', ''),
+                source=job_dict.get('source', 'Unknown'),
+                job_type=JobType.IT_PROGRAMMING,
+            )
+
+            def completed(result):
+                score = result.global_score
+
+                from core.ai.job_evaluator import score_label
+                label = score_label(score)
+
+                def bs(block):
+                    return f"{block.score:.1f}" if block else "—"
+
+                archetype = result.block_a.details.get('archetype', '—') if result.block_a else '—'
+                legitimacy = result.block_g.details.get('tier', '—') if result.block_g else '—'
+
+                report_lines = [
+                    f"Global Score: {score:.1f} / 5.0  [{label}]",
+                    f"Recommendation: {result.recommendation}",
+                    f"Archetype: {archetype}",
+                    f"Legitimacy: {legitimacy}",
+                    "",
+                    f"B (CV Match 35%):        {bs(result.block_b)}",
+                    f"D (Compensation 20%):    {bs(result.block_d)}",
+                    f"G (Legitimacy 20%):      {bs(result.block_g)}",
+                    f"A (Archetype 10%):       {bs(result.block_a)}",
+                    f"C (Level 5%):            {bs(result.block_c)}",
+                    f"E (Personalisation 5%):  {bs(result.block_e)}",
+                    f"F (Interview Prep 5%):   {bs(result.block_f)}",
+                ]
+                if result.ats_keywords:
+                    report_lines += ["", f"ATS Keywords: {', '.join(result.ats_keywords[:10])}"]
+
+                QMessageBox.information(
+                    self, f"Job Evaluation — {job_dict.get('title', 'Job')}",
+                    "\n".join(report_lines)
+                )
+                self._status_label.setText(f"Score: {score:.1f} — {label}")
+
+                # Update job dict with evaluation data
+                job_dict['evaluation_score'] = score
+                job_dict['legitimacy_tier'] = legitimacy
+                job_dict['archetype'] = archetype
+                if self.db_manager and job_dict.get('id'):
+                    saved_job = self.db_manager.get_job_by_id(job_dict['id'])
+                    if saved_job:
+                        saved_job.extra_data['evaluation'] = result.to_dict()
+                        self.db_manager.save_job(saved_job)
+
+            self._run_task(lambda: evaluator.evaluate(job_obj), completed)
+
+        except Exception as e:
+            self._status_label.setText(f"Evaluation error: {e}")
+            self.logger.error(f"Evaluate job error: {e}", exc_info=True)
+
+    def _run_ats_scan(self):
+        self._status_label.setText("Scanning ATS platforms…")
+        provider, ok = QInputDialog.getItem(self, "ATS board", "Provider", ["Greenhouse", "Lever", "Ashby"], 0, False)
+        if not ok:
+            return
+        slug, ok = QInputDialog.getText(self, "Company board", "Company board identifier (for example stripe):")
+        if not ok or not slug.strip():
+            return
+        import re
+        if not re.fullmatch(r'[A-Za-z0-9_-]+', slug.strip()):
+            QMessageBox.warning(self, "Invalid identifier", "Enter the board identifier, not its URL.")
+            return
+        def scan():
+            from core.scrapers.ats_api_scraper import ATSApiScraper
+            scraper = ATSApiScraper()
+            return getattr(scraper, 'scrape_' + provider.lower())(slug.strip())
+        def complete(jobs):
+            known = {job.get('url') for job in self._jobs}
+            for job in jobs:
+                if job.url in known:
+                    continue
+                job.id = self.db_manager.save_job(job)
+                known.add(job.url)
+                self._on_job_found(job.to_dict())
+            self._status_label.setText(f"ATS scan completed: {len(jobs)} jobs")
+            self._update_stats()
+            self._refresh_analytics()
+        self._run_task(scan, complete)
+
+    def _toggle_mobile_companion(self):
+        if self._mobile_companion:
+            self._mobile_companion.stop()
+            self._mobile_companion = None
+            self._status_label.setText("Mobile companion stopped")
+            return
+        from core.utils.mobile_companion import MobileCompanion
+        import socket
+        companion = MobileCompanion()
+        port = companion.start(host='0.0.0.0')
+        self._mobile_companion = companion
+        try:
+            address = socket.gethostbyname(socket.gethostname())
+        except OSError:
+            address = 'YOUR_COMPUTER_LAN_IP'
+        QInputDialog.getText(self, "Mobile companion", "Open on your phone on the same network. Use this menu again to stop:", text=f"http://{address}:{port}/#{companion.token}")
+
+    def _open_career_workspace(self):
+        from gui.dialogs.career_workspace_dialog import CareerWorkspaceDialog
+        CareerWorkspaceDialog(self, self._jobs).exec()
+
+    def _setup_menus(self):
         """Setup application menus"""
         menubar = self.menuBar()
-        
+
         # File menu
         file_menu = menubar.addMenu("File")
-        
-        settings_action = QAction("Settings", self)
-        settings_action.triggered.connect(self.open_settings)
+
+        new_search_action = QAction("New Search", self)
+        new_search_action.setShortcut("Ctrl+N")
+        new_search_action.triggered.connect(lambda: self._on_navigation_changed('jobs'))
+        file_menu.addAction(new_search_action)
+
+        file_menu.addSeparator()
+
+        export_action = QAction("Export Data...", self)
+        export_action.setShortcut("Ctrl+E")
+        export_action.triggered.connect(self._open_export_dialog)
+        file_menu.addAction(export_action)
+
+        file_menu.addSeparator()
+
+        settings_action = QAction("Settings...", self)
+        settings_action.setShortcut("Ctrl+,")
+        settings_action.triggered.connect(self._open_settings)
         file_menu.addAction(settings_action)
-        
+
+        file_menu.addSeparator()
+
         exit_action = QAction("Exit", self)
+        exit_action.setShortcut("Ctrl+Q")
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
-        
+
+        # View menu
+        view_menu = menubar.addMenu("View")
+
+        dashboard_action = QAction("Dashboard", self)
+        dashboard_action.triggered.connect(lambda: self._on_navigation_changed('dashboard'))
+        view_menu.addAction(dashboard_action)
+
+        jobs_action = QAction("Job Search", self)
+        jobs_action.triggered.connect(lambda: self._on_navigation_changed('jobs'))
+        view_menu.addAction(jobs_action)
+
+        apps_action = QAction("Applications", self)
+        apps_action.triggered.connect(lambda: self._on_navigation_changed('applications'))
+        view_menu.addAction(apps_action)
+
+        analytics_action = QAction("Analytics", self)
+        analytics_action.triggered.connect(lambda: self._on_navigation_changed('analytics'))
+        view_menu.addAction(analytics_action)
+
         # Tools menu
         tools_menu = menubar.addMenu("Tools")
-        
+
         cv_action = QAction("CV Optimizer", self)
-        cv_action.triggered.connect(self.open_cv_optimizer)
+        cv_action.triggered.connect(self._open_cv_optimizer)
         tools_menu.addAction(cv_action)
-    
-    def init_backend(self):
+
+        tracker_action = QAction("Application Tracker", self)
+        tracker_action.triggered.connect(self._open_application_tracker)
+        tools_menu.addAction(tracker_action)
+
+        tools_menu.addSeparator()
+
+        pipeline_action = QAction("Job Pipeline", self)
+        pipeline_action.triggered.connect(lambda: self._on_navigation_changed('pipeline'))
+        tools_menu.addAction(pipeline_action)
+
+        interview_action = QAction("Interview Prep", self)
+        interview_action.triggered.connect(lambda: self._on_navigation_changed('interview'))
+        tools_menu.addAction(interview_action)
+
+        followups_action = QAction("Follow-up Tracker", self)
+        followups_action.triggered.connect(lambda: self._on_navigation_changed('followups'))
+        tools_menu.addAction(followups_action)
+
+        tools_menu.addSeparator()
+
+        mobile_action = QAction("Start / Stop Mobile Companion", self)
+        mobile_action.triggered.connect(self._toggle_mobile_companion)
+        tools_menu.addAction(mobile_action)
+
+        workspace_action = QAction("Career Workspace", self)
+        workspace_action.triggered.connect(self._open_career_workspace)
+        tools_menu.addAction(workspace_action)
+
+        profile_action = QAction("Profile Setup", self)
+        profile_action.triggered.connect(self._open_profile_wizard)
+        tools_menu.addAction(profile_action)
+
+        # Help menu
+        help_menu = menubar.addMenu("Help")
+
+        about_action = QAction("About", self)
+        about_action.triggered.connect(self._show_about)
+        help_menu.addAction(about_action)
+
+    def _setup_toolbar(self):
+        """Setup toolbar"""
+        toolbar = QToolBar("Main Toolbar")
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+
+        search_action = QAction("Search", self)
+        search_action.triggered.connect(lambda: self._on_navigation_changed('jobs'))
+        toolbar.addAction(search_action)
+        stop_action = QAction("Cancel Search", self)
+        stop_action.triggered.connect(lambda: self._search_worker.stop() if self._search_worker else None)
+        toolbar.addAction(stop_action)
+
+        toolbar.addSeparator()
+
+        cv_action = QAction("CV Optimizer", self)
+        cv_action.triggered.connect(self._open_cv_optimizer)
+        toolbar.addAction(cv_action)
+
+        tracker_action = QAction("Applications", self)
+        tracker_action.triggered.connect(self._open_application_tracker)
+        toolbar.addAction(tracker_action)
+
+    def _setup_status_bar(self):
+        """Setup status bar"""
+        self._status_bar = QStatusBar()
+        self.setStatusBar(self._status_bar)
+
+        self._status_label = QLabel("Ready")
+        self._status_bar.addWidget(self._status_label, 1)
+
+        self._progress_bar = QProgressBar()
+        self._progress_bar.setMaximumWidth(200)
+        self._progress_bar.setVisible(False)
+        self._status_bar.addPermanentWidget(self._progress_bar)
+
+        self._status_indicator = StatusIndicator(status=StatusIndicator.Status.SUCCESS)
+        self._status_bar.addPermanentWidget(self._status_indicator)
+
+    def _setup_system_tray(self):
+        """Setup system tray icon"""
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+
+        self._tray_icon = QSystemTrayIcon(self)
+        self._tray_icon.setToolTip("Job Hunter Bot")
+
+        # Tray menu
+        tray_menu = QMenu()
+
+        show_action = QAction("Show", self)
+        show_action.triggered.connect(self.show)
+        tray_menu.addAction(show_action)
+
+        search_action = QAction("New Search", self)
+        search_action.triggered.connect(lambda: (self.show(), self._on_navigation_changed('jobs')))
+        tray_menu.addAction(search_action)
+
+        tray_menu.addSeparator()
+
+        quit_action = QAction("Quit", self)
+        quit_action.triggered.connect(QApplication.quit)
+        tray_menu.addAction(quit_action)
+
+        self._tray_icon.setContextMenu(tray_menu)
+        self._tray_icon.activated.connect(self._on_tray_activated)
+        self._tray_icon.show()
+
+    def _init_backend(self):
         """Initialize backend systems"""
         try:
             from core.database.database_manager import DatabaseManager
             self.db_manager = DatabaseManager()
-            
-            # Try to initialize CV optimizer if API key available
+            self._status_label.setText("Database initialized")
+
+            # Load existing data
             try:
-                import os
-                api_key = os.getenv('OPENAI_API_KEY')
-                if api_key:
+                jobs = self.db_manager.get_jobs(limit=500)
+                from core.utils.job_filters import is_sample
+                jobs = [job for job in jobs if not is_sample(job)]
+                self._jobs = [j.to_dict() if hasattr(j, 'to_dict') else j for j in jobs]
+                self._jobs_table.set_jobs(self._jobs)
+                self._update_stats()
+            except Exception as e:
+                self.logger.warning(f"Could not load jobs: {e}")
+
+            # Initialize CV optimizer if API key available
+            api_key = os.getenv('OPENAI_API_KEY')
+            if api_key:
+                try:
                     from core.ai.cv_optimizer import CVOptimizer
                     self.cv_optimizer = CVOptimizer(api_key)
-                    self.status_label.setText("Backend systems initialized with AI support")
-                else:
-                    self.status_label.setText("Backend systems initialized - Add OpenAI key for AI features")
-            except Exception as e:
-                self.status_label.setText("Backend systems initialized - AI features unavailable")
-            
-            self.logger.info("Backend systems ready")
-            
-        except Exception as e:
-            self.status_label.setText(f"Backend initialization failed: {e}")
-            self.logger.error(f"Backend init failed: {e}")
-    
-    def search_jobs(self, keywords, location):
-        """Search for jobs using real scrapers"""
-        if not self.db_manager:
-            QMessageBox.critical(self, "Error", "Database not initialized")
-            return
-        
-        try:
-            self.status_label.setText(f"Searching for '{keywords}' jobs...")
-            self.progress_bar.setVisible(True)
-            self.progress_bar.setValue(20)
-            
-            # Import and use real scrapers
-            from core.scrapers.linkedin_scraper import LinkedInScraper
-            from core.scrapers.indeed_scraper import IndeedScraper
-            
-            all_jobs = []
-            
-            # LinkedIn search
-            self.status_label.setText("Searching LinkedIn...")
-            self.progress_bar.setValue(40)
-            
-            linkedin_scraper = LinkedInScraper()
-            linkedin_jobs = linkedin_scraper.scrape_jobs(keywords, location, 25)
-            all_jobs.extend(linkedin_jobs)
-            linkedin_scraper.close()
-            
-            # Indeed search
-            self.status_label.setText("Searching Indeed...")
-            self.progress_bar.setValue(60)
-            
-            indeed_scraper = IndeedScraper()
-            indeed_jobs = indeed_scraper.scrape_jobs(keywords, location, 25)
-            all_jobs.extend(indeed_jobs)
-            indeed_scraper.close()
-            
-            # Save jobs to database
-            self.progress_bar.setValue(80)
-            saved_count = 0
-            for job in all_jobs:
-                try:
-                    self.db_manager.save_job(job)
-                    saved_count += 1
+                    self._status_label.setText("AI features enabled")
                 except Exception as e:
-                    self.logger.error(f"Failed to save job: {e}")
-            
-            # Update display
-            self.progress_bar.setValue(100)
-            self.refresh_all_tables()
-            self.progress_bar.setVisible(False)
-            
-            self.status_label.setText(f"Found {len(all_jobs)} jobs, saved {saved_count} to database")
-            
-            if saved_count > 0:
-                QMessageBox.information(self, "Search Complete", 
-                                      f"Search successful!\n\n"
-                                      f"Found: {len(all_jobs)} jobs\n"
-                                      f"Saved: {saved_count} to database\n"
-                                      f"Keywords: {keywords}\n"
-                                      f"Location: {location or 'Any'}")
-            
-        except ImportError as e:
-            self.progress_bar.setVisible(False)
-            self.status_label.setText("Scraper modules not found")
-            QMessageBox.critical(self, "Import Error", f"Scraper implementation missing:\n{e}")
-            
+                    self.logger.warning(f"CV optimizer not available: {e}")
+            else:
+                self._status_label.setText("Ready - Add API key for AI features")
+
+            # JobEvaluator is initialized lazily in _get_job_evaluator()
+            # because it needs a UserProfile which may not be set at startup
+
+            try:
+                from core.utils.pipeline_manager import PipelineManager
+                self.pipeline_manager = PipelineManager()
+            except Exception as e:
+                self.logger.warning(f"Pipeline manager not available: {e}")
+
+            try:
+                from core.utils.followup_tracker import FollowUpTracker
+                self.followup_tracker = FollowUpTracker()
+            except Exception as e:
+                self.logger.warning(f"Follow-up tracker not available: {e}")
+
+            try:
+                from core.ai.interview_prep import InterviewPrepGenerator
+                self.interview_prep = InterviewPrepGenerator()
+            except Exception as e:
+                self.logger.warning(f"Interview prep not available: {e}")
+
+            # PatternAnalyzer initialized lazily with applications list
+            # self.pattern_analyzer created in _run_pattern_analysis()
+
         except Exception as e:
-            self.progress_bar.setVisible(False)
-            self.status_label.setText(f"Search error: {str(e)}")
-            QMessageBox.critical(self, "Search Error", f"Job search failed:\n{str(e)}")
-    
-    def refresh_all_tables(self):
-        """Refresh all job tables"""
-        if not self.db_manager:
+            self._status_label.setText(f"Backend error: {e}")
+            self.logger.error(f"Backend init failed: {e}")
+
+    def _save_preferences(self):
+        import json
+        from pathlib import Path
+        path = Path("data/preferences.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix('.tmp')
+        temporary.write_text(json.dumps({'profile': self._user_profile, 'settings': self._settings}, indent=2))
+        temporary.chmod(0o600)
+        temporary.replace(path)
+
+    def _run_task(self, operation, on_completed):
+        from gui.workers import TaskWorker
+        worker = TaskWorker(operation, self)
+        self._tasks.add(worker)
+        worker.completed.connect(on_completed)
+        worker.failed.connect(lambda message: self._status_label.setText(f"Operation failed: {message}"))
+        worker.finished.connect(lambda: self._tasks.discard(worker))
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _load_state(self):
+        """Load saved application state"""
+        import json
+        from pathlib import Path
+        path = Path("data/application_tracker.json")
+        if path.exists():
+            try:
+                self._applications = json.loads(path.read_text())
+            except (ValueError, OSError) as exc:
+                self.logger.warning("Could not load applications: %s", exc)
+        preferences = Path('data/preferences.json')
+        if preferences.exists():
+            try:
+                saved = json.loads(preferences.read_text())
+                self._user_profile = saved.get('profile', {})
+                self._on_settings_changed(saved.get('settings', {}))
+                self._sidebar.set_user_data(self._user_profile)
+            except (ValueError, OSError) as exc:
+                self.logger.warning('Could not load preferences: %s', exc)
+        settings = QSettings("JobHunterBot", "MainWindow")
+
+        geometry = settings.value("geometry")
+        if geometry:
+            self.restoreGeometry(geometry)
+
+        # Never restore a window bigger than the current screen
+        screen = self.screen() or QApplication.primaryScreen()
+        if screen:
+            avail = screen.availableGeometry()
+            self.resize(min(self.width(), avail.width()), min(self.height(), avail.height() - 30))
+            self.move(max(avail.left(), min(self.x(), avail.right() - self.width())),
+                      max(avail.top(), min(self.y(), avail.bottom() - self.height())))
+
+        state = settings.value("windowState")
+        if state:
+            self.restoreState(state)
+
+    def _save_state(self):
+        """Save application state"""
+        settings = QSettings("JobHunterBot", "MainWindow")
+        settings.setValue("geometry", self.saveGeometry())
+        settings.setValue("windowState", self.saveState())
+
+    def _on_navigation_changed(self, section: str):
+        """Handle navigation change"""
+        section_map = {
+            'dashboard': 0,
+            'jobs': 1,
+            'applications': 2,
+            'analytics': 3,
+            'cv': 4,
+            'pipeline': 5,
+            'interview': 6,
+            'followups': 7,
+        }
+        index = section_map.get(section, 1)
+        self._stack.setCurrentIndex(index)
+        self._sidebar.set_current_section(section)
+
+        # Refresh data-driven pages when activated
+        if section == 'followups':
+            self._refresh_followups()
+        elif section == 'pipeline':
+            self._refresh_pipeline_stats()
+
+    def _start_search(self, query: Dict):
+        """Start job search"""
+        if self._search_worker and self._search_worker.isRunning():
+            self._search_worker.stop()
+            self._status_label.setText("Stopping current search; retry when it finishes.")
             return
-        
-        try:
-            from core.database.models import JobType
-            
-            # Get jobs by type
-            all_jobs = self.db_manager.get_jobs(limit=200)
-            it_jobs = self.db_manager.get_jobs(JobType.IT_PROGRAMMING, limit=100)
-            civil_jobs = self.db_manager.get_jobs(JobType.CIVIL_ENGINEERING, limit=100)
-            freelance_jobs = self.db_manager.get_jobs(JobType.FREELANCE, limit=100)
-            
-            # Populate tables
-            self.populate_table(self.all_jobs_table, all_jobs)
-            self.populate_table(self.it_jobs_table, it_jobs)
-            self.populate_table(self.civil_jobs_table, civil_jobs)
-            self.populate_table(self.freelance_jobs_table, freelance_jobs)
-            
-        except Exception as e:
-            self.logger.error(f"Error refreshing tables: {e}")
-    
-    def populate_table(self, table, jobs):
-        """Populate table with job data"""
-        table.setRowCount(len(jobs))
-        
-        for row, job in enumerate(jobs):
-            table.setItem(row, 0, QTableWidgetItem(job.title))
-            table.setItem(row, 1, QTableWidgetItem(job.company.name))
-            table.setItem(row, 2, QTableWidgetItem(str(job.location)))
-            table.setItem(row, 3, QTableWidgetItem(job.source))
-            table.setItem(row, 4, QTableWidgetItem(job.posted_date.strftime('%Y-%m-%d') if job.posted_date else 'Unknown'))
-            
-            # Action button
-            action_btn = QPushButton("View")
-            action_btn.clicked.connect(lambda checked, url=job.url: self.open_job_url(url))
-            table.setCellWidget(row, 5, action_btn)
-    
-    def open_job_url(self, url):
-        """Open job URL in browser"""
+
+        self._loading_spinner.start()
+        self._progress_bar.setVisible(True)
+        self._progress_bar.setValue(0)
+        self._status_label.setText("Searching...")
+        self._sidebar.set_scraping_status('running', 'Searching for jobs...')
+
+        scrapers = query.get('sources', ['linkedin', 'indeed'])
+        if not scrapers:
+            self._on_search_error('Select at least one job source.')
+            return
+
+        self._search_worker = SearchWorker(query, scrapers, self.db_manager)
+        self._search_worker.progress.connect(self._on_search_progress)
+        self._search_worker.job_found.connect(self._on_job_found)
+        self._search_worker.completed.connect(self._on_search_completed)
+        self._search_worker.error.connect(lambda message: self._status_label.setText(message))
+        self._search_worker.start()
+
+    def _on_search_progress(self, progress: int, message: str):
+        """Handle search progress"""
+        self._progress_bar.setValue(progress)
+        self._status_label.setText(message)
+        self._sidebar.set_scraping_status('running', message, progress)
+
+    def _sort_jobs(self):
+        choice, ok = QInputDialog.getItem(self, "Sort saved jobs", "Order", ['Newest', 'Title', 'Match score'], 0, False)
+        if not ok:
+            return
+        key = {'Newest': lambda job: job.get('posted_date') or '', 'Title': lambda job: job.get('title', '').casefold(), 'Match score': lambda job: job.get('match_score') or 0}[choice]
+        self._jobs.sort(key=key, reverse=choice != 'Title')
+        self._jobs_table.set_jobs(self._jobs)
+
+    def _on_job_found(self, job: Dict):
+        """Handle job found during search"""
+        if any(existing.get('url') == job.get('url') for existing in self._jobs):
+            return
+        self._jobs.append(job)
+        self._jobs_table.add_job(job)
+        self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
+
+    def _on_search_completed(self, jobs: List[Dict]):
+        """Handle search completed"""
+        self._loading_spinner.stop()
+        self._progress_bar.setVisible(False)
+        state = "Search cancelled" if self._search_worker and not self._search_worker._running else "Search complete"
+        errors = self._search_worker.errors if self._search_worker else []
+        self._status_label.setText(f"{state}: {len(jobs)} jobs; {len(errors)} provider issues")
+        self._status_label.setToolTip("\n".join(errors))
+        self._sidebar.set_scraping_status('success', f'Found {len(jobs)} jobs')
+
+        self._update_stats()
+        self._refresh_analytics()
+
+    def _on_search_error(self, error: str):
+        """Handle search error"""
+        self._loading_spinner.stop()
+        self._progress_bar.setVisible(False)
+        self._status_label.setText(f"Search error: {error}")
+        self._sidebar.set_scraping_status('error', error)
+
+        QMessageBox.critical(self, "Search Error", f"Job search failed:\n{error}")
+
+    def _on_job_selected(self, job: Dict):
+        """Handle job selection"""
+        self._job_details.set_job(job)
+        if self._user_profile.get('skills'):
+            self._job_details.set_user_skills(self._user_profile['skills'])
+
+    def _on_job_double_clicked(self, job: Dict):
+        """Handle job double click - open in browser"""
         import webbrowser
+        url = job.get('url')
         if url:
             webbrowser.open(url)
-    
-    def open_settings(self):
+
+    def _on_apply_job(self, job: Dict):
+        """Handle apply button click"""
+        import webbrowser
+        url = job.get('url')
+        if url:
+            webbrowser.open(url)
+
+            # Opening a posting is not evidence that an application was submitted.
+            if any(a.get('job_id') == job.get('id') for a in self._applications):
+                return
+            # Add to applications
+            application = {
+                'id': max((a.get('id', 0) for a in self._applications), default=0) + 1,
+                'job_id': job.get('id'),
+                'job_title': job.get('title'),
+                'company': job.get('company', {}).get('name', 'Unknown') if isinstance(job.get('company'), dict) else str(job.get('company', 'Unknown')),
+                'status': 'draft',
+                'applied_date': None,
+                'timeline': [],
+                'notes': ''
+            }
+            self._applications.append(application)
+            self._persist_applications()
+            self._update_stats()
+
+    def _on_bookmark_job(self, job: Dict):
+        """Handle bookmark toggle"""
+        self.logger.info(f"Bookmarked job: {job.get('title')}")
+        if self.db_manager and job.get('id'):
+            self.db_manager.bookmark_job(job['id'], bool(job.get('is_bookmarked')))
+        self._update_stats()
+
+    def _on_optimize_cv_for_job(self, job: Dict):
+        """Open CV optimizer for specific job"""
+        dialog = CVOptimizerDialog(
+            self,
+            cv_optimizer=self.cv_optimizer,
+            jobs=[job],
+            user_profile=self._user_profile
+        )
+        dialog.exec()
+
+    def _update_stats(self):
+        """Update sidebar stats"""
+        self._refresh_application_board()
+        while self._activity_container.count():
+            item = self._activity_container.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        for application in self._applications[-5:][::-1]:
+            self._activity_container.addWidget(QLabel(f"{application.get('job_title', '')}: {application.get('status', 'draft')}"))
+        if not self._applications:
+            self._activity_container.addWidget(QLabel("No application activity recorded yet."))
+        bookmarks = sum(1 for j in self._jobs if j.get('is_bookmarked'))
+        interviews = sum(1 for a in self._applications if 'interview' in a.get('status', '').lower())
+
+        self._sidebar.set_stats({
+            'jobs': len(self._jobs),
+            'applications': len(self._applications),
+            'interviews': interviews,
+            'bookmarks': bookmarks
+        })
+
+    def _refresh_analytics(self):
+        """Refresh analytics data"""
+        data = {
+            'jobs': self._jobs,
+            'applications': self._applications
+        }
+        self._analytics_dashboard.set_data(data)
+        self._dashboard_analytics.set_data(data)
+
+    def _open_settings(self):
         """Open settings dialog"""
-        QMessageBox.information(self, "Settings", "Settings dialog - Add your OpenAI API key in .env file")
-    
-    def open_cv_optimizer(self):
-        """Open CV optimizer"""
-        if not self.cv_optimizer:
-            QMessageBox.information(self, "CV Optimizer", "Add your OpenAI API key to .env file to enable CV optimization")
+        dialog = SettingsDialog(self, settings=self._settings)
+        dialog.settings_changed.connect(self._on_settings_changed)
+        dialog.exec()
+
+    def _on_settings_changed(self, settings: Dict):
+        """Handle settings changed"""
+        self._settings = settings
+
+        self._save_preferences()
+        key = settings.get('api_keys', {}).get('openai', '')
+        if key:
+            os.environ['OPENAI_API_KEY'] = key
+            from core.ai.cv_optimizer import CVOptimizer
+            self.cv_optimizer = CVOptimizer(key)
+        else:
+            os.environ.pop('OPENAI_API_KEY', None)
+            self.cv_optimizer = None
+        self.job_evaluator = None
+        # Job-source API keys -> environment (scrapers read them at call time)
+        api_keys = settings.get('api_keys', {})
+        for setting_id, env_name in (('jooble', 'JOOBLE_API_KEY'), ('adzuna_app_id', 'ADZUNA_APP_ID'),
+                                     ('adzuna_app_key', 'ADZUNA_APP_KEY')):
+            if api_keys.get(setting_id):
+                os.environ[env_name] = api_keys[setting_id]
+        from gui.widgets.advanced_search_widget import AdvancedSearchWidget
+        search_widget = self.findChild(AdvancedSearchWidget)
+        if search_widget:
+            search_widget.refresh_source_availability()
+        # Apply theme
+        theme = settings.get('display', {}).get('theme', 'light')
+        Theme.set_theme(theme)
+        self.setStyleSheet(get_full_stylesheet())
+
+    def _open_profile_wizard(self):
+        """Open profile setup wizard"""
+        wizard = ProfileWizard(self, existing_profile=self._user_profile)
+        wizard.profile_completed.connect(self._on_profile_completed)
+        wizard.exec()
+
+    def _on_profile_completed(self, profile: Dict):
+        """Handle profile completion"""
+        self._user_profile = profile
+        self._save_preferences()
+        self.job_evaluator = None
+        self._sidebar.set_user_data(profile)
+        self._job_details.set_user_skills(profile.get('skills', []))
+        self._status_label.setText("Profile saved")
+
+    def _open_cv_optimizer(self):
+        """Open CV optimizer dialog"""
+        # Get bookmarked jobs for selection
+        bookmarked = [j for j in self._jobs if j.get('is_bookmarked')]
+        recent = self._jobs[:20] if len(self._jobs) > 20 else self._jobs
+
+        dialog = CVOptimizerDialog(
+            self,
+            cv_optimizer=self.cv_optimizer,
+            jobs=bookmarked + recent,
+            user_profile=self._user_profile
+        )
+        dialog.exec()
+
+    def _open_application_tracker(self):
+        """Open application tracker dialog"""
+        dialog = ApplicationTrackerDialog(
+            self,
+            applications=self._applications,
+            db_manager=self.db_manager
+        )
+        dialog.application_updated.connect(self._on_applications_updated)
+        dialog.exec()
+
+    def _persist_applications(self):
+        import json
+        from pathlib import Path
+        path = Path("data/application_tracker.json")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(self._applications, indent=2, default=str))
+        temporary.replace(path)
+        if self.followup_tracker:
+            self.followup_tracker.retain_applications(
+                application['id'] for application in self._applications
+                if application.get('status', 'draft') != 'draft'
+            )
+            for application in self._applications:
+                status = application.get('status', 'draft')
+                if status == 'draft':
+                    continue
+                existing = self.followup_tracker.get(application['id'])
+                if not existing:
+                    self.followup_tracker.add_application(application['id'], application.get('company', ''), application.get('job_title', ''), application.get('applied_date'))
+                if not existing or existing.current_status != status:
+                    self.followup_tracker.update_status(application['id'], status)
+
+    def _on_applications_updated(self, data: Dict):
+        """Handle applications updated"""
+        self._applications = data.get('applications', [])
+        self._persist_applications()
+        self._update_stats()
+        self._refresh_analytics()
+
+    def _open_export_dialog(self):
+        """Open export dialog"""
+        dialog = ExportDialog(
+            self,
+            data={
+                'jobs': self._jobs,
+                'applications': self._applications,
+                'profile': self._user_profile,
+                'analytics': {
+                    'total_jobs': len(self._jobs),
+                    'applications_sent': len(self._applications)
+                }
+            }
+        )
+        dialog.exec()
+
+    def _show_about(self):
+        """Show about dialog"""
+        QMessageBox.about(
+            self,
+            "About Job Hunter Bot",
+            "Job Hunter Bot v1.0.0\n\n"
+            "AI-Powered Career Assistant\n\n"
+            "Features:\n"
+            "- Multi-platform job search\n"
+            "- AI-powered CV optimization\n"
+            "- Application tracking\n"
+            "- Analytics dashboard\n\n"
+            "Powered by OpenAI GPT"
+        )
+
+    def _on_logout(self):
+        """Handle logout - clear user session and return to initial state"""
+        reply = QMessageBox.question(
+            self,
+            "Confirm Logout",
+            "Are you sure you want to log out?\nYour data will be preserved.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No
+        )
+
+        if reply == QMessageBox.StandardButton.Yes:
+            # Clear user profile
+            self._user_profile = {}
+            self._sidebar.set_user_data({})
+
+            # Reset to dashboard
+            self._on_navigation_changed('dashboard')
+            self._status_label.setText("Logged out")
+
+    def _on_tray_activated(self, reason):
+        """Handle tray icon activation"""
+        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
+            self.show()
+            self.activateWindow()
+
+    def closeEvent(self, event: QCloseEvent):
+        """Handle close event"""
+        if self._tasks or (self._search_worker and self._search_worker.isRunning()):
+            if self._search_worker:
+                self._search_worker.stop()
+            self._status_label.setText("Waiting for active operations to finish before closing. Try again shortly.")
+            event.ignore()
             return
-        
-        QMessageBox.information(self, "CV Optimizer", "CV optimization is available! This would open the optimizer dialog.")
-    
-    def closeEvent(self, event):
-        """Clean shutdown"""
+        # Stop any running search
+        if self._search_worker and self._search_worker.isRunning():
+            self._search_worker.stop()
+            self._search_worker.wait()
+
+        if self._mobile_companion:
+            self._mobile_companion.stop()
+        # Save state
+        self._save_state()
+
+        # Close database
         if self.db_manager:
             self.db_manager.close()
+
         event.accept()
 
-def create_application():
-    """Create QApplication"""
+
+def create_application() -> QApplication:
+    """Create and configure QApplication with Stitch design system"""
     app = QApplication(sys.argv)
     app.setApplicationName("Job Hunter Bot")
     app.setApplicationVersion("1.0.0")
-    
-    # Styling
-    app.setStyleSheet("""
-        QMainWindow {
-            background-color: #f8f9fa;
-        }
-        QTabWidget::pane {
-            border: 1px solid #dee2e6;
-            background-color: white;
-        }
-        QTabBar::tab {
-            background-color: #e9ecef;
-            border: 1px solid #dee2e6;
-            padding: 8px 16px;
-            margin-right: 2px;
-        }
-        QTabBar::tab:selected {
-            background-color: #007bff;
-            color: white;
-        }
-        QPushButton {
-            padding: 8px 16px;
-            font-size: 14px;
-            border: 1px solid #007bff;
-            border-radius: 4px;
-            background-color: #007bff;
-            color: white;
-        }
-        QPushButton:hover {
-            background-color: #0056b3;
-        }
-        QLineEdit {
-            padding: 8px;
-            border: 1px solid #ced4da;
-            border-radius: 4px;
-            font-size: 14px;
-        }
-        QTableWidget {
-            gridline-color: #dee2e6;
-            background-color: white;
-        }
-    """)
-    
+    app.setOrganizationName("JobHunterBot")
+
+    # Apply Stitch global stylesheet
+    app.setStyleSheet(get_stitch_stylesheet())
+
     return app
+
 
 def setup_logging():
     """Setup application logging"""
-    import os
     os.makedirs("data/logs", exist_ok=True)
-    
+
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -373,7 +2680,9 @@ def setup_logging():
         ]
     )
 
+
 if __name__ == "__main__":
+    setup_logging()
     app = create_application()
     window = MainWindow()
     window.show()

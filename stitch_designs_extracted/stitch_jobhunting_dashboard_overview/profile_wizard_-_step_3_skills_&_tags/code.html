@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Profile Wizard - Step 3 Skills &amp; Tags</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#1e1e2d", // Slightly lighter than background for cards
+                        "surface-highlight": "#282839", // For inputs and secondary elements
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {
+                        "DEFAULT": "0.5rem",
+                        "lg": "1rem",
+                        "xl": "1.5rem",
+                        "full": "9999px"
+                    },
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark min-h-screen flex flex-col font-display text-slate-900 dark:text-white">
+<!-- Top Navigation -->
+<header class="sticky top-0 z-50 w-full border-b border-solid border-slate-200 dark:border-[#282839] bg-background-light dark:bg-background-dark px-4 py-3 lg:px-10">
+<div class="flex items-center justify-between mx-auto max-w-7xl">
+<div class="flex items-center gap-4">
+<div class="size-8 text-primary">
+<svg class="h-full w-full" fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path d="M42.4379 44C42.4379 44 36.0744 33.9038 41.1692 24C46.8624 12.9336 42.2078 4 42.2078 4L7.01134 4C7.01134 4 11.6577 12.932 5.96912 23.9969C0.876273 33.9029 7.27094 44 7.27094 44L42.4379 44Z" fill="currentColor"></path>
+</svg>
+</div>
+<h2 class="text-lg font-bold leading-tight tracking-tight">JobHunter AI</h2>
+</div>
+<div class="flex gap-3">
+<button class="flex items-center justify-center size-10 rounded-xl bg-slate-200 dark:bg-[#282839] hover:bg-slate-300 dark:hover:bg-[#3b3c54] transition-colors text-slate-700 dark:text-white">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="flex items-center justify-center size-10 rounded-xl bg-slate-200 dark:bg-[#282839] hover:bg-slate-300 dark:hover:bg-[#3b3c54] transition-colors text-slate-700 dark:text-white">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content Layout -->
+<main class="flex-1 flex flex-col items-center py-8 px-4 sm:px-6 lg:px-8">
+<div class="w-full max-w-[800px] flex flex-col gap-8">
+<!-- Progress Bar -->
+<div class="flex flex-col gap-3">
+<div class="flex justify-between items-end">
+<p class="text-base font-medium text-slate-900 dark:text-white">Step 3 of 6: Skills &amp; Certifications</p>
+<span class="text-sm font-medium text-primary">50% completed</span>
+</div>
+<div class="w-full h-2 bg-slate-200 dark:bg-[#282839] rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all duration-500 ease-out" style="width: 50%;"></div>
+</div>
+</div>
+<!-- Page Heading -->
+<div class="flex flex-col gap-3">
+<h1 class="text-3xl md:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">Show off your expertise</h1>
+<p class="text-slate-500 dark:text-[#9d9db9] text-base md:text-lg leading-relaxed">
+                    Add your top skills and relevant certifications to help our AI match you with the perfect role.
+                </p>
+</div>
+<!-- Skills Section -->
+<div class="flex flex-col gap-4">
+<h3 class="text-lg font-bold text-slate-900 dark:text-white">Core Skills</h3>
+<!-- Search Input -->
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-slate-400 dark:text-[#9d9db9]">
+<span class="material-symbols-outlined">search</span>
+</div>
+<input class="w-full h-14 pl-12 pr-4 bg-white dark:bg-[#282839] border border-slate-200 dark:border-none rounded-xl text-base text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-[#9d9db9] focus:ring-2 focus:ring-primary focus:outline-none transition-shadow" placeholder="e.g. Python, UI Design, Project Management..." type="text"/>
+</div>
+<!-- Active Tags -->
+<div class="flex flex-wrap gap-2 mt-2">
+<div class="flex items-center gap-2 px-4 py-2 bg-primary/20 border border-primary/50 text-primary dark:bg-primary dark:text-white dark:border-none rounded-full text-sm font-medium animate-fade-in">
+                        Product Strategy
+                        <button class="flex items-center justify-center hover:opacity-75">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="flex items-center gap-2 px-4 py-2 bg-primary/20 border border-primary/50 text-primary dark:bg-primary dark:text-white dark:border-none rounded-full text-sm font-medium animate-fade-in">
+                        Figma
+                        <button class="flex items-center justify-center hover:opacity-75">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<div class="flex items-center gap-2 px-4 py-2 bg-primary/20 border border-primary/50 text-primary dark:bg-primary dark:text-white dark:border-none rounded-full text-sm font-medium animate-fade-in">
+                        User Research
+                        <button class="flex items-center justify-center hover:opacity-75">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+<!-- Suggestions -->
+<div class="flex flex-col gap-2 mt-2">
+<p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-[#6b6b80]">Suggested based on your profile</p>
+<div class="flex flex-wrap gap-2">
+<button class="px-4 py-1.5 bg-slate-100 dark:bg-[#282839] text-slate-600 dark:text-[#9d9db9] border border-transparent hover:border-primary hover:text-primary dark:hover:text-white dark:hover:bg-[#3b3c54] rounded-full text-sm font-medium transition-all flex items-center gap-1 group">
+<span class="material-symbols-outlined text-[16px] group-hover:text-primary dark:group-hover:text-white">add</span> Data Analysis
+                        </button>
+<button class="px-4 py-1.5 bg-slate-100 dark:bg-[#282839] text-slate-600 dark:text-[#9d9db9] border border-transparent hover:border-primary hover:text-primary dark:hover:text-white dark:hover:bg-[#3b3c54] rounded-full text-sm font-medium transition-all flex items-center gap-1 group">
+<span class="material-symbols-outlined text-[16px] group-hover:text-primary dark:group-hover:text-white">add</span> A/B Testing
+                        </button>
+<button class="px-4 py-1.5 bg-slate-100 dark:bg-[#282839] text-slate-600 dark:text-[#9d9db9] border border-transparent hover:border-primary hover:text-primary dark:hover:text-white dark:hover:bg-[#3b3c54] rounded-full text-sm font-medium transition-all flex items-center gap-1 group">
+<span class="material-symbols-outlined text-[16px] group-hover:text-primary dark:group-hover:text-white">add</span> Agile
+                        </button>
+</div>
+</div>
+</div>
+<hr class="border-slate-200 dark:border-[#282839] my-2"/>
+<!-- Certifications Section -->
+<div class="flex flex-col gap-6">
+<div class="flex justify-between items-center">
+<h3 class="text-lg font-bold text-slate-900 dark:text-white">Licenses &amp; Certifications</h3>
+</div>
+<!-- Added Certification Item -->
+<div class="p-4 rounded-xl bg-white border border-slate-200 dark:bg-[#1e1e2d] dark:border-[#282839] flex justify-between items-center shadow-sm">
+<div class="flex items-start gap-4">
+<div class="size-12 rounded-lg bg-orange-100 dark:bg-orange-900/20 text-orange-600 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined">workspace_premium</span>
+</div>
+<div>
+<p class="font-bold text-slate-900 dark:text-white">Google Project Management Certificate</p>
+<p class="text-sm text-slate-500 dark:text-[#9d9db9]">Google Career Certificates • Issued 2022</p>
+</div>
+</div>
+<button class="text-slate-400 hover:text-red-500 dark:text-[#6b6b80] dark:hover:text-red-400 transition-colors p-2">
+<span class="material-symbols-outlined">delete</span>
+</button>
+</div>
+<!-- Add New Certification Form -->
+<div class="p-5 rounded-xl bg-slate-50 dark:bg-[#282839]/30 border border-dashed border-slate-300 dark:border-[#3b3c54]">
+<p class="text-sm font-medium text-slate-700 dark:text-[#9d9db9] mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px]">add_circle</span> Add new certification
+                    </p>
+<div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+<div class="md:col-span-6">
+<label class="block text-xs font-semibold text-slate-500 dark:text-[#9d9db9] mb-1.5 ml-1">Name</label>
+<input class="w-full h-11 px-4 bg-white dark:bg-[#282839] border border-slate-200 dark:border-none rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:outline-none" placeholder="e.g. AWS Certified Solutions Architect" type="text"/>
+</div>
+<div class="md:col-span-4">
+<label class="block text-xs font-semibold text-slate-500 dark:text-[#9d9db9] mb-1.5 ml-1">Issuing Organization</label>
+<input class="w-full h-11 px-4 bg-white dark:bg-[#282839] border border-slate-200 dark:border-none rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:outline-none" placeholder="e.g. Amazon Web Services" type="text"/>
+</div>
+<div class="md:col-span-2">
+<label class="block text-xs font-semibold text-slate-500 dark:text-[#9d9db9] mb-1.5 ml-1">Year</label>
+<div class="relative">
+<select class="w-full h-11 pl-3 pr-8 bg-white dark:bg-[#282839] border border-slate-200 dark:border-none rounded-lg text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary focus:outline-none appearance-none cursor-pointer">
+<option>2024</option>
+<option>2023</option>
+<option>2022</option>
+<option>2021</option>
+<option>2020</option>
+</select>
+<div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none text-slate-500 dark:text-[#9d9db9]">
+<span class="material-symbols-outlined text-[20px]">arrow_drop_down</span>
+</div>
+</div>
+</div>
+</div>
+<div class="mt-4 flex justify-end">
+<button class="text-sm font-bold text-primary hover:text-primary/80 transition-colors px-4 py-2 rounded-lg hover:bg-primary/10">
+                            + Add to list
+                        </button>
+</div>
+</div>
+</div>
+<!-- Footer Actions -->
+<div class="flex justify-between items-center pt-8 pb-10">
+<button class="group flex items-center gap-2 px-6 py-3 rounded-xl text-slate-600 dark:text-white font-bold hover:bg-slate-100 dark:hover:bg-[#282839] transition-all">
+<span class="material-symbols-outlined transition-transform group-hover:-translate-x-1">arrow_back</span>
+                    Back
+                </button>
+<button class="group flex items-center gap-2 px-8 py-3 rounded-xl bg-primary text-white font-bold hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all">
+                    Next Step
+                    <span class="material-symbols-outlined transition-transform group-hover:translate-x-1">arrow_forward</span>
+</button>
+</div>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Job Search and Results Details</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#6467f2",
+                        "primary-dark": "#4f52c9",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#1c1c27",
+                        "surface-light": "#282839",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+        
+        .glass-panel {
+            background: rgba(17, 17, 24, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+</head>
+<body class="bg-background-dark text-white font-display h-screen w-full overflow-hidden flex selection:bg-primary selection:text-white">
+<!-- Left Sidebar -->
+<aside class="hidden md:flex w-[260px] h-full flex-col justify-between border-r border-white/5 bg-[#111118] p-4 shrink-0 z-20">
+<div class="flex flex-col gap-8">
+<!-- Brand / Profile Area -->
+<div class="flex gap-3 items-center px-2">
+<div class="bg-center bg-no-repeat aspect-square bg-cover rounded-full size-10 ring-2 ring-white/5" data-alt="Portrait of user Alex Morgan" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDcFXuCYy3HlXkvcX5pZYMNyojZHp7b_G1nP7PCcsvDYN55YSa4GDoMnrwCVf6g4WMBbugdm4dlR14kXOK5pUXVIaqiDzOiavmYpPHvq0AV5jZbg68U0plchTy2Qrt5ByHvBQtEL-Hky18WmHaetPWDpylgGnMXjF8ULc9ZmoIoI7taxt7Mosbjmh6oH93wKn7hWkDbD1LOBeVij-hkljl9Q2wXIuRFoDPWhK-9qKwzK4ptXlCg6GtvMQS2xZ83tCSvBo1xTiqlReU");'></div>
+<div class="flex flex-col overflow-hidden">
+<h1 class="text-white text-base font-bold leading-tight truncate">Alex Morgan</h1>
+<p class="text-[#9d9db9] text-xs font-medium leading-normal">Pro Member</p>
+</div>
+</div>
+<!-- Navigation -->
+<nav class="flex flex-col gap-2">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-[#9d9db9] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9d9db9] group-hover:text-white transition-colors" style="font-size: 24px;">dashboard</span>
+<span class="text-sm font-medium">Dashboard</span>
+</a>
+<!-- Active State -->
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-primary/20 text-white transition-colors" href="#">
+<span class="material-symbols-outlined text-primary fill-1" style="font-size: 24px;">search</span>
+<span class="text-sm font-medium">Search</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-[#9d9db9] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9d9db9] group-hover:text-white transition-colors" style="font-size: 24px;">target</span>
+<span class="text-sm font-medium">Tracker</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-[#9d9db9] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9d9db9] group-hover:text-white transition-colors" style="font-size: 24px;">description</span>
+<span class="text-sm font-medium">CV Builder</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 text-[#9d9db9] hover:text-white transition-colors group" href="#">
+<span class="material-symbols-outlined text-[#9d9db9] group-hover:text-white transition-colors" style="font-size: 24px;">settings</span>
+<span class="text-sm font-medium">Settings</span>
+</a>
+</nav>
+</div>
+<div class="px-3 pb-2">
+<div class="rounded-xl bg-gradient-to-br from-gray-800 to-gray-900 p-4 border border-white/5">
+<div class="flex items-center gap-2 mb-2 text-primary-300">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">auto_awesome</span>
+<span class="text-xs font-bold text-white uppercase tracking-wider">AI Credits</span>
+</div>
+<div class="h-1.5 w-full bg-gray-700 rounded-full mb-2">
+<div class="h-1.5 bg-primary rounded-full w-[75%] shadow-[0_0_10px_rgba(100,103,242,0.5)]"></div>
+</div>
+<p class="text-xs text-[#9d9db9]">75/100 Credits used</p>
+</div>
+</div>
+</aside>
+<!-- Main Content Wrapper -->
+<main class="flex-1 flex flex-col min-w-0 bg-[#0f0f12] relative">
+<!-- Search Header -->
+<header class="w-full border-b border-white/5 bg-[#111118]/90 z-10">
+<div class="max-w-[1600px] mx-auto p-4 md:p-6">
+<div class="flex flex-col lg:flex-row gap-4 items-end">
+<!-- Keywords Input -->
+<div class="w-full lg:flex-[2]">
+<label class="block text-sm font-medium text-[#9d9db9] mb-2 ml-1">Keywords / Job Title</label>
+<div class="relative group">
+<div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-[#9d9db9]" style="font-size: 20px;">work</span>
+</div>
+<input class="w-full bg-[#282839] text-white placeholder-[#6b6b80] rounded-xl border-none focus:ring-2 focus:ring-primary pl-11 py-3.5 text-sm font-medium transition-all" placeholder="e.g. Senior Software Engineer" type="text" value="Senior Software Engineer"/>
+</div>
+</div>
+<!-- Location Input -->
+<div class="w-full lg:flex-[1.5]">
+<label class="block text-sm font-medium text-[#9d9db9] mb-2 ml-1">Location</label>
+<div class="relative">
+<div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-[#9d9db9]" style="font-size: 20px;">location_on</span>
+</div>
+<input class="w-full bg-[#282839] text-white placeholder-[#6b6b80] rounded-xl border-none focus:ring-2 focus:ring-primary pl-11 py-3.5 text-sm font-medium transition-all" placeholder="City, state, or 'Remote'" type="text" value="San Francisco, CA (Remote)"/>
+</div>
+</div>
+<!-- Actions -->
+<div class="flex gap-3 w-full lg:w-auto mt-2 lg:mt-0">
+<button class="h-[46px] w-[46px] flex items-center justify-center rounded-xl bg-[#282839] hover:bg-white/10 text-white transition-colors border border-white/5">
+<span class="material-symbols-outlined" style="font-size: 24px;">tune</span>
+</button>
+<button class="flex-1 lg:flex-none h-[46px] px-8 bg-primary hover:bg-primary-dark text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-lg shadow-primary/25">
+<span class="material-symbols-outlined" style="font-size: 20px;">search</span>
+<span>Search</span>
+</button>
+</div>
+</div>
+</div>
+</header>
+<!-- Split View Content -->
+<div class="flex-1 flex overflow-hidden">
+<!-- Left Pane: Results List (45%) -->
+<div class="w-full lg:w-[45%] h-full overflow-y-auto border-r border-white/5 bg-[#101122]">
+<div class="p-4 md:p-6 flex flex-col gap-4">
+<div class="flex justify-between items-center mb-2 px-1">
+<p class="text-[#9d9db9] text-sm"><span class="text-white font-bold">142</span> jobs found</p>
+<div class="flex items-center gap-1 text-xs text-[#9d9db9] cursor-pointer hover:text-white">
+<span>Sort by: </span>
+<span class="text-white font-medium">Relevance</span>
+<span class="material-symbols-outlined" style="font-size: 16px;">arrow_drop_down</span>
+</div>
+</div>
+<!-- Job Card 1 (Selected) -->
+<div class="group relative cursor-pointer">
+<div class="absolute -inset-0.5 bg-gradient-to-r from-primary to-purple-600 rounded-2xl opacity-100 blur-[2px]"></div>
+<div class="relative bg-[#1c1c27] rounded-xl p-5 shadow-xl border border-white/10">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-4">
+<div class="size-12 rounded-lg bg-white p-2 flex items-center justify-center shrink-0">
+<img alt="Google company logo" class="w-full h-full object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDsXb_YCNIOn9XzPZOthFUj87neeUTbi3WzZJP9a4n8wsQFeQIFhB94yJ2EjGkJljC5KnoYQLeWy-z1m8D2jwvv3PIuCkvAww0gWb9vBemrJ-naYkqjBJdTcnROCEiSeUd-3qnUkHP6avIjNgg3s4nZz4JTbZu1BR0Ah4Sw8Pavu2UMgiInnqHuHGIIYl_452EnD6aSoXXlsC8t5CXoVYzsDcxfdTA1_RNEwEz1scFPediz-E_GoVQkf7ANmBol7VR9UnWGaeudfIY"/>
+</div>
+<div>
+<h3 class="text-white text-lg font-bold leading-tight group-hover:text-primary transition-colors">Senior Software Engineer</h3>
+<p class="text-[#9d9db9] text-sm">Google</p>
+</div>
+</div>
+<span class="bg-primary/20 text-primary-200 text-xs font-bold px-2 py-1 rounded-md border border-primary/20">Active</span>
+</div>
+<div class="flex items-center gap-4 text-sm text-[#9d9db9] mb-4">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+<span>$180k - $240k</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">location_on</span>
+<span>Remote</span>
+</div>
+</div>
+<div class="bg-[#111118] rounded-lg p-3 border border-white/5">
+<div class="flex justify-between items-center mb-1.5">
+<div class="flex items-center gap-1.5 text-xs font-bold text-white uppercase tracking-wider">
+<span class="material-symbols-outlined text-primary" style="font-size: 16px;">auto_awesome</span>
+                                        AI Match Score
+                                    </div>
+<span class="text-primary font-bold text-sm">96%</span>
+</div>
+<div class="h-1.5 w-full bg-[#282839] rounded-full overflow-hidden">
+<div class="h-full bg-gradient-to-r from-primary to-purple-500 w-[96%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Job Card 2 -->
+<div class="group relative cursor-pointer transition-transform hover:-translate-y-1">
+<div class="relative bg-[#1c1c27] rounded-xl p-5 border border-white/5 hover:border-white/20 hover:bg-[#232330] transition-all">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-4">
+<div class="size-12 rounded-lg bg-[#1877F2] p-2 flex items-center justify-center shrink-0">
+<!-- Using a generic text fallback for logo consistency if image fails, but svg path or img is better -->
+<span class="text-white font-bold text-xl">f</span>
+</div>
+<div>
+<h3 class="text-white text-lg font-bold leading-tight group-hover:text-primary transition-colors">React Developer</h3>
+<p class="text-[#9d9db9] text-sm">Meta</p>
+</div>
+</div>
+<span class="text-[#6b6b80] text-xs font-medium">5h ago</span>
+</div>
+<div class="flex items-center gap-4 text-sm text-[#9d9db9] mb-4">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+<span>$160k - $210k</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">location_on</span>
+<span>Menlo Park, CA</span>
+</div>
+</div>
+<div class="bg-[#111118]/50 rounded-lg p-3 border border-white/5">
+<div class="flex justify-between items-center mb-1.5">
+<div class="flex items-center gap-1.5 text-xs font-medium text-[#9d9db9]">
+                                        AI Match Score
+                                    </div>
+<span class="text-emerald-400 font-bold text-sm">85%</span>
+</div>
+<div class="h-1.5 w-full bg-[#282839] rounded-full overflow-hidden">
+<div class="h-full bg-emerald-500 w-[85%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Job Card 3 -->
+<div class="group relative cursor-pointer transition-transform hover:-translate-y-1">
+<div class="relative bg-[#1c1c27] rounded-xl p-5 border border-white/5 hover:border-white/20 hover:bg-[#232330] transition-all">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-4">
+<div class="size-12 rounded-lg bg-black p-0 flex items-center justify-center shrink-0 overflow-hidden">
+<img alt="Netflix company logo" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB8lYNtr3B45IuzAJKTKFfLj6C8p8f2z-KM8mXiVO9wL8F5Lr2GanZTy3wang5ckXFbFBiUtNgvCGfoLTH9V7B5inUdJ6unKoq95_ovEevFCu70n89TVX_t84u63HQpIONS95U34Dx37jJ6_bTAIcdLZuM3UkPnF-2dBwEwJAmUF9lAVhHC4ah4gEZw1KwFGE4LGtO639A8eWXx_SQnOIR-7WnC40Ced9xqo_ReVL7GG6MBTgEFqz6VjN27JB3cFYij9krN9qzg_TE"/>
+</div>
+<div>
+<h3 class="text-white text-lg font-bold leading-tight group-hover:text-primary transition-colors">UI Engineer, Design Systems</h3>
+<p class="text-[#9d9db9] text-sm">Netflix</p>
+</div>
+</div>
+<span class="text-[#6b6b80] text-xs font-medium">1d ago</span>
+</div>
+<div class="flex items-center gap-4 text-sm text-[#9d9db9] mb-4">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+<span>$190k - $250k</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">location_on</span>
+<span>Los Gatos, CA</span>
+</div>
+</div>
+<div class="bg-[#111118]/50 rounded-lg p-3 border border-white/5">
+<div class="flex justify-between items-center mb-1.5">
+<div class="flex items-center gap-1.5 text-xs font-medium text-[#9d9db9]">
+                                        AI Match Score
+                                    </div>
+<span class="text-primary-300 font-bold text-sm">92%</span>
+</div>
+<div class="h-1.5 w-full bg-[#282839] rounded-full overflow-hidden">
+<div class="h-full bg-primary-400 w-[92%]"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Job Card 4 -->
+<div class="group relative cursor-pointer transition-transform hover:-translate-y-1">
+<div class="relative bg-[#1c1c27] rounded-xl p-5 border border-white/5 hover:border-white/20 hover:bg-[#232330] transition-all">
+<div class="flex justify-between items-start mb-3">
+<div class="flex gap-4">
+<div class="size-12 rounded-lg bg-[#000000] p-2 flex items-center justify-center shrink-0 border border-white/10">
+<span class="text-white font-bold text-xs">UBER</span>
+</div>
+<div>
+<h3 class="text-white text-lg font-bold leading-tight group-hover:text-primary transition-colors">Backend Engineer</h3>
+<p class="text-[#9d9db9] text-sm">Uber</p>
+</div>
+</div>
+<span class="text-[#6b6b80] text-xs font-medium">3d ago</span>
+</div>
+<div class="flex items-center gap-4 text-sm text-[#9d9db9] mb-4">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+<span>$170k - $220k</span>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">location_on</span>
+<span>San Francisco, CA</span>
+</div>
+</div>
+<div class="bg-[#111118]/50 rounded-lg p-3 border border-white/5">
+<div class="flex justify-between items-center mb-1.5">
+<div class="flex items-center gap-1.5 text-xs font-medium text-[#9d9db9]">
+                                        AI Match Score
+                                    </div>
+<span class="text-yellow-500 font-bold text-sm">74%</span>
+</div>
+<div class="h-1.5 w-full bg-[#282839] rounded-full overflow-hidden">
+<div class="h-full bg-yellow-500 w-[74%]"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Pane: Job Details (55%) -->
+<!-- Hidden on mobile, flex on lg -->
+<div class="hidden lg:flex flex-1 flex-col h-full overflow-y-auto bg-[#13131a] relative">
+<!-- Banner Image -->
+<div class="h-48 w-full bg-cover bg-center relative" data-alt="Abstract colorful geometric pattern representing Google technology" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuADZT2FdDLyQi3cqEpKMJNvVtyxITj7gZULddnk-7ayzWhWxqjcefWeVz5N4f9Cw1u81dsTl9wdprOepdOeyFltBCui32TwrvAM8k9Fif6ABImNexDpvBPH0uRJ_w2_aGWd8AhhruaMSFYoW3k6iDruyNabjIRZpZ_S8QnbKpDzoV4qmLpOZN6Hib1IqMcqb2nJ_r3fPduOnSSBEj1ZHwEUy_Mcgap6JuQY8PqMn6ryZocOqcEzMiiBAu4jWiUO1GpergpF7tTo7lU");'>
+<div class="absolute inset-0 bg-gradient-to-t from-[#13131a] to-transparent"></div>
+</div>
+<!-- Main Content Container -->
+<div class="px-8 -mt-16 relative z-10 flex-1 pb-10">
+<!-- Title Header -->
+<div class="flex justify-between items-end mb-6">
+<div class="flex items-end gap-5">
+<div class="size-24 rounded-2xl bg-white p-4 shadow-xl shadow-black/50 flex items-center justify-center shrink-0">
+<img alt="Google company logo" class="w-full h-full object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2X5pGmnjzP98dGA_KpnpOWbx2zlc5LnyIugHXBUmjo5z5I5h0Sf7l8iA8ssFEgYnBuKwq2hT1XLAMUKiRSrdquToLWPN7INHPAhqYyTX-FT1h4ZOhzE2PbNQk9z7f-dhbzraAIA4uNdKH4Sc-W3b0me0Osa_YKNxfiIh9oWZ2fDH-WZsbWZSlEIU5plNrlkFPzKcBf0PmWDQuORsYuYdM4f0BcFgt9qtG7n9NT8JgiPYEB2cjRFElvQ6m3FX2Fb0YxxgTaaj8osk"/>
+</div>
+<div class="mb-2">
+<h1 class="text-3xl font-bold text-white leading-tight">Senior Software Engineer</h1>
+<div class="flex items-center gap-2 text-[#9d9db9] mt-1">
+<span class="font-medium text-white">Google</span>
+<span>•</span>
+<span>Cloud Platform Team</span>
+<span>•</span>
+<a class="text-primary hover:underline" href="#">Visit Website</a>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Bar -->
+<div class="flex flex-wrap items-center gap-3 mb-8 p-1 sticky top-0 z-20 bg-[#13131a]/80 backdrop-blur-md py-4 -mx-1 px-1 border-b border-white/5">
+<button class="flex-1 bg-primary hover:bg-primary-dark text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 transition-all shadow-[0_0_15px_rgba(100,103,242,0.4)]">
+<span class="material-symbols-outlined" style="font-size: 20px;">send</span>
+                            Apply Now
+                        </button>
+<button class="relative overflow-hidden group flex-[1.5] bg-surface-light border border-white/5 hover:border-primary/50 text-white font-bold h-12 rounded-xl flex items-center justify-center gap-2 transition-all">
+<div class="absolute inset-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 opacity-10 group-hover:opacity-20 transition-opacity"></div>
+<span class="material-symbols-outlined text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-pink-400" style="font-size: 20px;">auto_awesome</span>
+<span class="bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 to-pink-300 group-hover:from-white group-hover:to-white transition-colors">Tailor CV with AI</span>
+</button>
+<button class="h-12 w-12 rounded-xl bg-[#282839] hover:bg-white/10 text-[#9d9db9] hover:text-white flex items-center justify-center transition-colors">
+<span class="material-symbols-outlined" style="font-size: 24px;">bookmark</span>
+</button>
+<button class="h-12 w-12 rounded-xl bg-[#282839] hover:bg-white/10 text-[#9d9db9] hover:text-white flex items-center justify-center transition-colors">
+<span class="material-symbols-outlined" style="font-size: 24px;">share</span>
+</button>
+</div>
+<!-- Info Grid -->
+<div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
+<div class="bg-[#1c1c27] p-4 rounded-xl border border-white/5 flex flex-col gap-1">
+<div class="text-[#9d9db9] text-xs font-medium uppercase tracking-wider flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+                                Salary
+                            </div>
+<div class="text-white font-bold text-lg">$180k - $240k</div>
+<div class="text-xs text-[#9d9db9]">per year + equity</div>
+</div>
+<div class="bg-[#1c1c27] p-4 rounded-xl border border-white/5 flex flex-col gap-1">
+<div class="text-[#9d9db9] text-xs font-medium uppercase tracking-wider flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">location_on</span>
+                                Location
+                            </div>
+<div class="text-white font-bold text-lg">Remote</div>
+<div class="text-xs text-[#9d9db9]">US-based only</div>
+</div>
+<div class="bg-[#1c1c27] p-4 rounded-xl border border-white/5 flex flex-col gap-1">
+<div class="text-[#9d9db9] text-xs font-medium uppercase tracking-wider flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">schedule</span>
+                                Posted
+                            </div>
+<div class="text-white font-bold text-lg">2 days ago</div>
+<div class="text-xs text-[#9d9db9]">via LinkedIn</div>
+</div>
+<div class="bg-gradient-to-br from-[#1c1c27] to-[#282839] p-4 rounded-xl border border-primary/20 flex flex-col gap-1 relative overflow-hidden">
+<div class="absolute top-0 right-0 p-2 opacity-20">
+<span class="material-symbols-outlined text-primary" style="font-size: 48px;">auto_awesome</span>
+</div>
+<div class="text-primary-300 text-xs font-bold uppercase tracking-wider flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 16px;">hub</span>
+                                Match Score
+                            </div>
+<div class="text-white font-bold text-2xl flex items-end gap-1">
+                                96%
+                                <span class="text-xs font-normal text-[#9d9db9] mb-1">High</span>
+</div>
+</div>
+</div>
+<!-- AI Insight Box -->
+<div class="mb-8 bg-gradient-to-r from-primary/10 to-transparent border-l-4 border-primary p-4 rounded-r-xl">
+<h4 class="text-white font-bold flex items-center gap-2 mb-1">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">lightbulb</span>
+                            AI Insight
+                        </h4>
+<p class="text-[#ced0d4] text-sm leading-relaxed">
+                            This role matches your experience with <span class="text-white font-semibold">Kubernetes</span> and <span class="text-white font-semibold">Go</span>. Your profile is in the top 5% of applicants based on skill density. Consider highlighting your recent cloud migration project in the application.
+                        </p>
+</div>
+<!-- Description Text -->
+<div class="prose prose-invert max-w-none text-[#a1a1aa]">
+<h3 class="text-xl font-bold text-white mb-4">About the Job</h3>
+<p class="mb-4">
+                            Google Cloud's Platform team is looking for an experienced Senior Software Engineer to help us build the next generation of cloud infrastructure. You will be responsible for designing, building, and maintaining scalable and reliable systems that power Google's cloud services.
+                        </p>
+<h4 class="text-lg font-bold text-white mt-6 mb-3">Responsibilities</h4>
+<ul class="list-disc pl-5 space-y-2 mb-4 marker:text-primary">
+<li>Design and implement high-performance, scalable, and reliable distributed systems.</li>
+<li>Collaborate with cross-functional teams to define, design, and ship new features.</li>
+<li>Write high-quality, maintainable, and testable code in Go or Java.</li>
+<li>Mentor junior engineers and contribute to the engineering culture.</li>
+<li>Participate in on-call rotation to ensure service availability.</li>
+</ul>
+<h4 class="text-lg font-bold text-white mt-6 mb-3">Minimum Qualifications</h4>
+<ul class="list-disc pl-5 space-y-2 mb-4 marker:text-primary">
+<li>BS degree in Computer Science or equivalent practical experience.</li>
+<li>5+ years of software development experience.</li>
+<li>Experience with one or more general purpose programming languages including but not limited to: Java, C/C++, C#, Objective C, Python, JavaScript, or Go.</li>
+</ul>
+<h4 class="text-lg font-bold text-white mt-6 mb-3">Preferred Qualifications</h4>
+<ul class="list-disc pl-5 space-y-2 mb-4 marker:text-primary">
+<li>Master's degree or PhD in Computer Science or related technical field.</li>
+<li>Experience with cloud infrastructure and distributed systems.</li>
+<li>Experience with Kubernetes, Docker, and container orchestration.</li>
+</ul>
+</div>
+<div class="mt-12 pt-8 border-t border-white/10 text-center">
+<p class="text-[#9d9db9] text-sm mb-4">Job ID: 19283746 • Posted by Google Recruitment Team</p>
+<button class="text-primary hover:text-white text-sm font-medium transition-colors">Report this job</button>
+</div>
+</div>
+</div>
+</div>
+</main>
+</body></html>

@@ -1,0 +1,811 @@
+#!/usr/bin/env python3
+"""
+Modern Sidebar Navigation Widget for Job Hunter Bot - Stitch Design System
+
+Provides a sleek, dark sidebar with:
+- Stitch design system styling
+- Smooth hover transitions
+- User profile mini-card with progress
+- Navigation buttons with icons
+- Quick stats with color indicators
+- Scraping status indicator
+"""
+
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
+    QFrame, QSizePolicy, QSpacerItem, QGraphicsDropShadowEffect,
+    QProgressBar, QScrollArea
+)
+from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve
+from PyQt6.QtGui import QFont, QColor
+from typing import Optional, Dict, Any
+
+from gui.widgets.base_widgets import StatusIndicator, Badge
+from gui.styles.theme import Theme, StyleSheets
+from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight
+
+
+class NavButton(QPushButton):
+    """Modern navigation button with Stitch design"""
+
+    # Better Unicode icons that render well
+    ICONS = {
+        'dashboard': '◉',     # Dashboard
+        'jobs': '⌕',          # Search
+        'applications': '◫',  # Applications/Grid
+        'analytics': '◔',     # Analytics/Chart
+        'cv': '▤',            # Document
+        'settings': '⚙',      # Settings
+    }
+
+    def __init__(
+        self,
+        text: str,
+        section_id: str = "",
+        icon_char: str = None,
+        parent: Optional[QWidget] = None
+    ):
+        super().__init__(parent)
+
+        self._text = text
+        self._section_id = section_id
+        self._active = False
+
+        # Get icon for section
+        icon = icon_char or self.ICONS.get(section_id, '•')
+
+        self.setCheckable(True)
+        self.setFixedHeight(40)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        row = QHBoxLayout(self)
+        row.setContentsMargins(16, 0, 12, 0)
+        row.setSpacing(10)
+        self._icon_label = QLabel(icon)
+        self._icon_label.setFixedWidth(22)
+        self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._text_label = QLabel(text)
+        for lbl in (self._icon_label, self._text_label):
+            lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        row.addWidget(self._icon_label)
+        row.addWidget(self._text_label, 1)
+
+        self._update_style()
+
+    def set_active(self, active: bool):
+        """Set active state"""
+        self._active = active
+        self.setChecked(active)
+        self._update_style()
+
+    def _update_style(self):
+        """Update button style based on state - Stitch design"""
+        c = Theme.get_colors()
+        active = self._active or self.isChecked()
+        hovered = self.underMouse() and not active
+        color = c.primary if active else (c.sidebar_text if hovered else c.sidebar_text_muted)
+        weight = 600 if active else 500
+        self._icon_label.setStyleSheet(
+            f"background: transparent; border: none; padding: 0; color: {color}; font-size: 15px;")
+        self._text_label.setStyleSheet(
+            f"background: transparent; border: none; padding: 0; color: {color}; "
+            f"font-size: 14px; font-weight: {weight};")
+
+        if active:
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    text-align: left;
+                    padding: 0;
+                    border: none;
+                    border-radius: 10px;
+                    background-color: rgba(100, 103, 242, 0.15);
+                    color: {c.primary};
+                    font-size: 14px;
+                    font-weight: 600;
+                }}
+                QPushButton:hover {{
+                    background-color: rgba(100, 103, 242, 0.2);
+                }}
+            """)
+        else:
+            self.setStyleSheet(f"""
+                QPushButton {{
+                    text-align: left;
+                    padding: 0;
+                    border: none;
+                    border-radius: 10px;
+                    background-color: transparent;
+                }}
+                QPushButton:hover {{
+                    background-color: {c.sidebar_hover};
+                }}
+            """)
+
+    def enterEvent(self, event):
+        """Handle mouse enter"""
+        super().enterEvent(event)
+        if not self._active:
+            self._update_style()
+
+    def leaveEvent(self, event):
+        """Handle mouse leave"""
+        super().leaveEvent(event)
+        self._update_style()
+
+
+class UserMiniCard(QWidget):
+    """Modern user profile card with Stitch design - includes profile progress"""
+
+    clicked = pyqtSignal()
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        user_data: Dict[str, Any] = None
+    ):
+        super().__init__(parent)
+
+        self._user_data = user_data or {}
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        self._setup_ui()
+
+    def _setup_ui(self):
+        """Setup the UI - Stitch style"""
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(12, 12, 12, 12)
+        main_layout.setSpacing(12)
+
+        c = Theme.get_colors()
+
+        self.setStyleSheet(f"""
+            .QWidget {{
+                background-color: {c.sidebar_hover};
+                border-radius: 12px;
+                border: 1px solid {c.border_dark};
+            }}
+            .QWidget:hover {{
+                border-color: {c.primary}40;
+            }}
+        """)
+
+        # Top row: Avatar + Info
+        top_row = QWidget()
+        top_row.setStyleSheet("background: transparent; border: none;")
+        top_layout = QHBoxLayout(top_row)
+        top_layout.setContentsMargins(0, 0, 0, 0)
+        top_layout.setSpacing(12)
+
+        # Avatar with gradient background
+        self._avatar = QLabel()
+        self._avatar.setFixedSize(40, 40)
+        self._avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._avatar.setStyleSheet(f"""
+            background: {c.primary_gradient};
+            color: {c.text_light};
+            border-radius: 20px;
+            font-size: 16px;
+            font-weight: 700;
+        """)
+        top_layout.addWidget(self._avatar)
+
+        # Info container
+        info_widget = QWidget()
+        info_widget.setStyleSheet("background: transparent; border: none;")
+        info_layout = QVBoxLayout(info_widget)
+        info_layout.setContentsMargins(0, 0, 0, 0)
+        info_layout.setSpacing(2)
+
+        self._name_label = QLabel("Guest User")
+        self._name_label.setStyleSheet(f"""
+            color: {c.sidebar_text};
+            font-weight: 600;
+            font-size: 14px;
+            background: transparent;
+            border: none;
+        """)
+        info_layout.addWidget(self._name_label)
+
+        self._role_label = QLabel("Setup profile")
+        self._role_label.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 12px;
+            background: transparent;
+            border: none;
+        """)
+        info_layout.addWidget(self._role_label)
+
+        top_layout.addWidget(info_widget, 1)
+        main_layout.addWidget(top_row)
+
+        # Profile completion progress
+        progress_section = QWidget()
+        progress_section.setStyleSheet("background: transparent; border: none;")
+        progress_layout = QVBoxLayout(progress_section)
+        progress_layout.setContentsMargins(0, 0, 0, 0)
+        progress_layout.setSpacing(6)
+
+        # Progress header
+        progress_header = QWidget()
+        progress_header.setStyleSheet("background: transparent; border: none;")
+        progress_header_layout = QHBoxLayout(progress_header)
+        progress_header_layout.setContentsMargins(0, 0, 0, 0)
+
+        self._progress_label = QLabel("Profile Strength")
+        self._progress_label.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 11px;
+            background: transparent;
+            border: none;
+        """)
+        progress_header_layout.addWidget(self._progress_label)
+
+        progress_header_layout.addStretch()
+
+        self._progress_value = QLabel("0%")
+        self._progress_value.setStyleSheet(f"""
+            color: {c.primary};
+            font-size: 11px;
+            font-weight: 600;
+            background: transparent;
+            border: none;
+        """)
+        progress_header_layout.addWidget(self._progress_value)
+
+        progress_layout.addWidget(progress_header)
+
+        # Progress bar
+        self._progress_bar = QProgressBar()
+        self._progress_bar.setFixedHeight(6)
+        self._progress_bar.setTextVisible(False)
+        self._progress_bar.setValue(0)
+        self._progress_bar.setStyleSheet(f"""
+            QProgressBar {{
+                background-color: {c.bg_tertiary};
+                border: none;
+                border-radius: 3px;
+            }}
+            QProgressBar::chunk {{
+                background: {c.primary_gradient};
+                border-radius: 3px;
+            }}
+        """)
+        progress_layout.addWidget(self._progress_bar)
+
+        main_layout.addWidget(progress_section)
+
+        # Update with user data
+        self._update_display()
+
+    def _update_display(self):
+        """Update display with user data"""
+        name = self._user_data.get('name', 'Guest User')
+        title = self._user_data.get('current_title', 'Setup profile')
+        profile_completion = self._user_data.get('profile_completion', 0)
+
+        self._name_label.setText(name)
+        self._role_label.setText(title)
+        self._progress_bar.setValue(profile_completion)
+        self._progress_value.setText(f"{profile_completion}%")
+
+        # Avatar initial
+        initial = name[0].upper() if name else 'G'
+        self._avatar.setText(initial)
+
+    def set_user_data(self, user_data: Dict[str, Any]):
+        """Set user data"""
+        self._user_data = user_data
+        self._update_display()
+
+    def set_profile_completion(self, percentage: int):
+        """Set profile completion percentage"""
+        self._progress_bar.setValue(percentage)
+        self._progress_value.setText(f"{percentage}%")
+
+    def mousePressEvent(self, event):
+        """Handle click"""
+        self.clicked.emit()
+        super().mousePressEvent(event)
+
+
+class QuickStats(QWidget):
+    """Modern quick statistics display - Stitch Design"""
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        stats: Dict[str, int] = None
+    ):
+        super().__init__(parent)
+
+        self._stats = stats or {}
+        self._setup_ui()
+
+    def _setup_ui(self):
+        """Setup the UI - Stitch style"""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(8)
+
+        c = Theme.get_colors()
+
+        self.setStyleSheet("background: transparent; border: none;")
+
+        # Title
+        title = QLabel("OVERVIEW")
+        title.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            padding-left: 8px;
+            background: transparent;
+            border: none;
+        """)
+        layout.addWidget(title)
+
+        # Stats container - Stitch style
+        self._stats_container = QWidget()
+        self._stats_container.setStyleSheet(f"""
+            background-color: {c.sidebar_hover};
+            border-radius: 12px;
+            border: 1px solid {c.border_dark};
+        """)
+        self._stats_layout = QVBoxLayout(self._stats_container)
+        self._stats_layout.setContentsMargins(12, 12, 12, 12)
+        self._stats_layout.setSpacing(8)
+
+        layout.addWidget(self._stats_container)
+
+        self._update_stats()
+
+    def _update_stats(self):
+        """Update stats display - Stitch style"""
+        # Clear existing
+        while self._stats_layout.count():
+            item = self._stats_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        c = Theme.get_colors()
+
+        stats_items = [
+            ('jobs', 'Jobs Found', self._stats.get('jobs', 0), c.info),
+            ('applications', 'Applications', self._stats.get('applications', 0), c.primary),
+            ('interviews', 'Interviews', self._stats.get('interviews', 0), c.success),
+            ('saved', 'Saved', self._stats.get('bookmarks', 0), c.warning),
+        ]
+
+        for stat_id, label, value, color in stats_items:
+            row = QWidget()
+            row.setStyleSheet("background: transparent; border: none;")
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(10)
+
+            # Color dot indicator
+            indicator = QFrame()
+            indicator.setFixedSize(8, 8)
+            indicator.setStyleSheet(f"""
+                background-color: {color};
+                border-radius: 4px;
+            """)
+            row_layout.addWidget(indicator)
+
+            label_widget = QLabel(label)
+            label_widget.setStyleSheet(f"""
+                color: {c.sidebar_text_muted};
+                font-size: 12px;
+                background: transparent;
+                border: none;
+            """)
+            row_layout.addWidget(label_widget)
+
+            row_layout.addStretch()
+
+            value_widget = QLabel(str(value))
+            value_widget.setStyleSheet(f"""
+                color: {c.sidebar_text};
+                font-weight: 600;
+                font-size: 13px;
+                background: transparent;
+                border: none;
+            """)
+            row_layout.addWidget(value_widget)
+
+            self._stats_layout.addWidget(row)
+
+    def set_stats(self, stats: Dict[str, int]):
+        """Set stats"""
+        self._stats = stats
+        self._update_stats()
+
+
+class ScrapingStatus(QWidget):
+    """Modern scraping status indicator - Stitch Design"""
+
+    def __init__(self, parent: Optional[QWidget] = None):
+        super().__init__(parent)
+
+        self._status = 'idle'  # idle, running, error, success
+        self._message = "Ready to search"
+        self._progress = 0
+
+        self._setup_ui()
+
+    def _setup_ui(self):
+        """Setup the UI - Stitch style"""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
+
+        c = Theme.get_colors()
+
+        self.setStyleSheet(f"""
+            ScrapingStatus {{
+                background-color: {c.sidebar_hover};
+                border-radius: 12px;
+                border: 1px solid {c.border_dark};
+            }}
+        """)
+
+        # Header with indicator
+        header_layout = QHBoxLayout()
+        header_layout.setSpacing(8)
+
+        self._indicator = StatusIndicator(status=StatusIndicator.Status.IDLE, size=8)
+        header_layout.addWidget(self._indicator)
+
+        self._title = QLabel("Scraper")
+        self._title.setStyleSheet(f"""
+            color: {c.sidebar_text};
+            font-weight: 600;
+            font-size: 12px;
+            background: transparent;
+            border: none;
+        """)
+        header_layout.addWidget(self._title)
+
+        header_layout.addStretch()
+
+        # Status badge
+        self._status_badge = QLabel("Ready")
+        self._status_badge.setStyleSheet(f"""
+            color: {c.success};
+            font-size: 11px;
+            font-weight: 500;
+            background: transparent;
+            border: none;
+        """)
+        header_layout.addWidget(self._status_badge)
+
+        layout.addLayout(header_layout)
+
+        # Message
+        self._message_label = QLabel(self._message)
+        self._message_label.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 11px;
+            background: transparent;
+            border: none;
+        """)
+        self._message_label.setWordWrap(True)
+        layout.addWidget(self._message_label)
+
+        # Progress bar
+        self._progress_bar = QProgressBar()
+        self._progress_bar.setFixedHeight(4)
+        self._progress_bar.setTextVisible(False)
+        self._progress_bar.setValue(0)
+        self._progress_bar.setVisible(False)
+        self._progress_bar.setStyleSheet(f"""
+            QProgressBar {{
+                background-color: {c.bg_tertiary};
+                border: none;
+                border-radius: 2px;
+            }}
+            QProgressBar::chunk {{
+                background: {c.primary_gradient};
+                border-radius: 2px;
+            }}
+        """)
+        layout.addWidget(self._progress_bar)
+
+    def set_status(self, status: str, message: str = "", progress: int = 0):
+        """Set scraping status"""
+        self._status = status
+        self._message = message
+        self._progress = progress
+
+        c = Theme.get_colors()
+
+        # Update indicator
+        status_map = {
+            'idle': StatusIndicator.Status.IDLE,
+            'running': StatusIndicator.Status.ACTIVE,
+            'success': StatusIndicator.Status.SUCCESS,
+            'error': StatusIndicator.Status.ERROR
+        }
+        self._indicator.set_status(status_map.get(status, StatusIndicator.Status.IDLE),
+                                  pulse=(status == 'running'))
+
+        # Update status badge
+        badge_styles = {
+            'idle': (c.success, "Ready"),
+            'running': (c.primary, "Running"),
+            'success': (c.success, "Done"),
+            'error': (c.error, "Error")
+        }
+        color, text = badge_styles.get(status, (c.text_muted, "Unknown"))
+        self._status_badge.setText(text)
+        self._status_badge.setStyleSheet(f"""
+            color: {color};
+            font-size: 11px;
+            font-weight: 500;
+            background: transparent;
+            border: none;
+        """)
+
+        # Update message
+        self._message_label.setText(message or "Ready to search")
+
+        # Update progress bar
+        if status == 'running':
+            self._progress_bar.setVisible(True)
+            self._progress_bar.setValue(progress)
+        else:
+            self._progress_bar.setVisible(False)
+
+
+class Sidebar(QWidget):
+    """Modern dark sidebar widget - Stitch Design System"""
+
+    navigation_changed = pyqtSignal(str)  # Emits section name
+    profile_clicked = pyqtSignal()
+    settings_clicked = pyqtSignal()
+    logout_clicked = pyqtSignal()
+
+    def __init__(
+        self,
+        parent: Optional[QWidget] = None,
+        user_data: Dict[str, Any] = None,
+        stats: Dict[str, int] = None
+    ):
+        super().__init__(parent)
+
+        self._user_data = user_data or {}
+        self._stats = stats or {}
+        self._current_section = 'dashboard'
+
+        self.setFixedWidth(260)
+        self.setObjectName("sidebar")
+        self._setup_ui()
+
+    def _setup_ui(self):
+        """Setup the UI - Stitch style"""
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 20, 16, 20)
+        layout.setSpacing(14)
+
+        c = Theme.get_colors()
+
+        self.setStyleSheet(f"""
+            QWidget#sidebar {{
+                background-color: {c.sidebar_bg};
+                border-right: 1px solid {c.border_dark};
+            }}
+        """)
+
+        # Logo/Title section - Stitch style
+        logo_container = QWidget()
+        logo_container.setStyleSheet("background: transparent; border: none;")
+        logo_layout = QHBoxLayout(logo_container)
+        logo_layout.setContentsMargins(4, 0, 4, 0)
+        logo_layout.setSpacing(12)
+
+        # Logo icon - Purple square with rounded corners
+        logo_icon_container = QLabel()
+        logo_icon_container.setFixedSize(36, 36)
+        logo_icon_container.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        logo_icon_container.setStyleSheet(f"""
+            background-color: {c.primary};
+            border-radius: 8px;
+        """)
+        logo_layout.addWidget(logo_icon_container)
+
+        # Logo text
+        logo_text_container = QWidget()
+        logo_text_container.setStyleSheet("background: transparent; border: none;")
+        logo_text_layout = QVBoxLayout(logo_text_container)
+        logo_text_layout.setContentsMargins(0, 0, 0, 0)
+        logo_text_layout.setSpacing(0)
+
+        logo_label = QLabel("JobHunter")
+        logo_label.setStyleSheet(f"""
+            color: {c.sidebar_text};
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+            background: transparent;
+            border: none;
+        """)
+        logo_text_layout.addWidget(logo_label)
+
+        subtitle = QLabel("AI-Powered")
+        subtitle.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 11px;
+            background: transparent;
+            border: none;
+        """)
+        logo_text_layout.addWidget(subtitle)
+
+        logo_layout.addWidget(logo_text_container)
+        logo_layout.addStretch()
+
+        layout.addWidget(logo_container)
+
+        # User mini card with profile progress
+        self._user_card = UserMiniCard(user_data=self._user_data)
+        self._user_card.clicked.connect(lambda: self.profile_clicked.emit())
+        body = QWidget()
+        body.setStyleSheet("background: transparent; border: none;")
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(0, 0, 0, 0)
+        body_layout.setSpacing(16)
+        body_layout.addWidget(self._user_card)
+
+        # Navigation section
+        nav_section = QWidget()
+        nav_section.setStyleSheet("background: transparent; border: none;")
+        nav_layout = QVBoxLayout(nav_section)
+        nav_layout.setContentsMargins(0, 0, 0, 0)
+        nav_layout.setSpacing(2)
+
+        # Navigation label
+        nav_label = QLabel("MENU")
+        nav_label.setStyleSheet(f"""
+            color: {c.sidebar_text_muted};
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            padding: 8px 8px 8px 8px;
+            background: transparent;
+            border: none;
+        """)
+        nav_layout.addWidget(nav_label)
+
+        # Nav buttons
+        self._nav_buttons = {}
+
+        nav_items = [
+            ('dashboard', 'Dashboard', '◉'),
+            ('jobs', 'Job Search', '⌕'),
+            ('applications', 'Applications', '◫'),
+            ('analytics', 'Analytics', '◔'),
+            ('cv', 'CV Optimizer', '✦'),
+            ('pipeline', 'Pipeline', '⟳'),
+            ('interview', 'Interview Prep', '▶'),
+            ('followups', 'Follow-ups', '✉'),
+        ]
+
+        for section_id, section_name, icon in nav_items:
+            btn = NavButton(section_name, section_id, icon)
+            btn.clicked.connect(lambda checked, s=section_id: self._on_nav_click(s))
+            self._nav_buttons[section_id] = btn
+            nav_layout.addWidget(btn)
+
+            if section_id == self._current_section:
+                btn.set_active(True)
+
+        body_layout.addWidget(nav_section)
+
+        # Quick stats
+        self._quick_stats = QuickStats(stats=self._stats)
+        body_layout.addWidget(self._quick_stats)
+
+        # Scraping status
+        self._scraping_status = ScrapingStatus()
+        body_layout.addWidget(self._scraping_status)
+        body_layout.addStretch()
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+            "QScrollBar:vertical { width: 4px; background: transparent; }"
+            "QScrollBar::handle:vertical { background: rgba(255,255,255,0.15); border-radius: 2px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }")
+        scroll.viewport().setStyleSheet("background: transparent;")
+        scroll.setWidget(body)
+        layout.addWidget(scroll, 1)
+
+        # Bottom section - Stitch style
+        bottom_section = QWidget()
+        bottom_section.setStyleSheet("background: transparent; border: none;")
+        bottom_layout = QVBoxLayout(bottom_section)
+        bottom_layout.setContentsMargins(0, 0, 0, 0)
+        bottom_layout.setSpacing(4)
+
+        # Separator
+        sep = QFrame()
+        sep.setFrameShape(QFrame.Shape.HLine)
+        sep.setFixedHeight(1)
+        sep.setStyleSheet(f"background-color: {c.border_dark};")
+        bottom_layout.addWidget(sep)
+
+        # Settings button
+        settings_btn = NavButton("Settings", "settings", "⚙")
+        settings_btn.setCheckable(False)
+        settings_btn.clicked.connect(lambda: self.settings_clicked.emit())
+        bottom_layout.addWidget(settings_btn)
+
+        # Logout button
+        logout_btn = QPushButton("↪  Log Out")
+        logout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        logout_btn.setFixedHeight(40)
+        logout_btn.setStyleSheet(f"""
+            QPushButton {{
+                text-align: left;
+                padding: 0 16px;
+                border: none;
+                border-radius: 10px;
+                background-color: transparent;
+                color: {c.sidebar_text_muted};
+                font-size: 14px;
+                font-weight: 500;
+            }}
+            QPushButton:hover {{
+                background-color: rgba(239, 68, 68, 0.15);
+                color: {c.error};
+            }}
+        """)
+        logout_btn.clicked.connect(lambda: self.logout_clicked.emit())
+        bottom_layout.addWidget(logout_btn)
+
+        layout.addWidget(bottom_section)
+
+    def _on_nav_click(self, section: str):
+        """Handle navigation click"""
+        if section == self._current_section:
+            return
+
+        # Update button states
+        for btn_section, btn in self._nav_buttons.items():
+            btn.set_active(btn_section == section)
+
+        self._current_section = section
+        self.navigation_changed.emit(section)
+
+    def set_current_section(self, section: str):
+        """Set current section"""
+        if section in self._nav_buttons:
+            # Update button states
+            for btn_section, btn in self._nav_buttons.items():
+                btn.set_active(btn_section == section)
+            self._current_section = section
+
+    def get_current_section(self) -> str:
+        """Get current section"""
+        return self._current_section
+
+    def set_user_data(self, user_data: Dict[str, Any]):
+        """Set user data"""
+        self._user_data = user_data
+        self._user_card.set_user_data(user_data)
+
+    def set_stats(self, stats: Dict[str, int]):
+        """Set quick stats"""
+        self._stats = stats
+        self._quick_stats.set_stats(stats)
+
+    def set_scraping_status(self, status: str, message: str = "", progress: int = 0):
+        """Set scraping status"""
+        self._scraping_status.set_status(status, message, progress)
+
+    def update_badge(self, section: str, count: int):
+        """Update badge count for a section"""
+        # Could add badge indicators to nav buttons
+        pass

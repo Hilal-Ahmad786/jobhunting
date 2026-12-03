@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>CV Optimizer - JobTracker AI</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#1e1e2e", 
+                        "border-dark": "#282839"
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "2xl": "2rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .glass-icon-container {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark min-h-screen flex flex-col font-display antialiased">
+<!-- Top Navigation -->
+<header class="sticky top-0 z-50 w-full border-b border-solid border-border-dark bg-background-dark/95 backdrop-blur supports-[backdrop-filter]:bg-background-dark/60">
+<div class="flex h-16 items-center justify-between px-4 md:px-10 max-w-[1400px] mx-auto w-full">
+<div class="flex items-center gap-8">
+<a class="flex items-center gap-3 text-white transition-opacity hover:opacity-80" href="#">
+<div class="size-8 flex items-center justify-center bg-primary rounded-lg text-white">
+<span class="material-symbols-outlined">analytics</span>
+</div>
+<h2 class="text-white text-lg font-bold leading-tight tracking-tight">JobTracker AI</h2>
+</a>
+<div class="hidden md:flex items-center relative">
+<div class="absolute left-3 text-slate-400">
+<span class="material-symbols-outlined text-[20px]">search</span>
+</div>
+<input class="h-10 w-full min-w-[240px] rounded-lg border-none bg-surface-dark py-2 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:ring-2 focus:ring-primary focus:outline-none" placeholder="Search jobs, companies..." type="search"/>
+</div>
+</div>
+<div class="flex items-center gap-6">
+<nav class="hidden lg:flex items-center gap-6">
+<a class="text-slate-300 hover:text-white text-sm font-medium transition-colors" href="#">Dashboard</a>
+<a class="text-slate-300 hover:text-white text-sm font-medium transition-colors" href="#">Jobs</a>
+<a class="text-white text-sm font-medium cursor-default" href="#">CV Optimizer</a>
+<a class="text-slate-300 hover:text-white text-sm font-medium transition-colors" href="#">Tools</a>
+</nav>
+<div class="flex items-center gap-4 border-l border-border-dark pl-6">
+<button class="text-slate-300 hover:text-white transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<button class="text-slate-300 hover:text-white transition-colors">
+<span class="material-symbols-outlined">settings</span>
+</button>
+<div class="bg-center bg-no-repeat bg-cover rounded-full size-9 ring-2 ring-border-dark cursor-pointer" data-alt="User profile avatar placeholder" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuCN6EzN5Z3r8U3xGuIMZhuLYX61HCbEVV2iakrkp5T-w8rT9bgpPmbLJiOg974mryT4-AONS5LA2PDfWyqLcH1YhhJxWVoLPJL0EKW9dwupjtTKl2RVMhkw8StgYVHNcKwPbwRpgYrwHDmHYG5sj3c7FRRlHDq59gcztdHewvcBDqAdtVWhpJ1Seh5rTHA-YwlYf2SO57IbsxxO8aFgp0CDIxpk2orvLr-EM_RDFeVGm-osqHYDRrb8B4A3Rc2qXQGPScucGd2Vl20");'></div>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 flex flex-col p-4 md:p-8 lg:p-12">
+<div class="w-full max-w-[1200px] mx-auto flex-1 flex flex-col justify-center">
+<!-- Breadcrumb (Optional context) -->
+<div class="mb-6 flex items-center gap-2 text-sm text-slate-400">
+<span class="hover:text-white cursor-pointer transition-colors">Tools</span>
+<span class="material-symbols-outlined text-[16px]">chevron_right</span>
+<span class="text-white font-medium">CV Optimizer</span>
+</div>
+<!-- Hero / Teaser Card -->
+<div class="@container w-full bg-gradient-to-br from-[#4245f0] to-[#7c3aed] rounded-3xl overflow-hidden relative shadow-2xl shadow-primary/20">
+<!-- Abstract Background Patterns -->
+<div class="absolute top-0 right-0 w-[500px] h-[500px] bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
+<div class="absolute bottom-0 left-0 w-[300px] h-[300px] bg-black/10 rounded-full blur-3xl translate-y-1/3 -translate-x-1/4 pointer-events-none"></div>
+<div class="relative z-10 flex flex-col lg:flex-row items-center gap-10 lg:gap-16 p-8 md:p-12 lg:p-16">
+<!-- Text Content -->
+<div class="flex flex-col gap-8 flex-1 w-full lg:max-w-[600px]">
+<div class="flex flex-col gap-4">
+<div class="flex items-center gap-2 text-white/80 uppercase tracking-widest text-xs font-bold">
+<span class="material-symbols-outlined text-[16px]">auto_awesome</span>
+<span>AI-Powered Feature</span>
+</div>
+<h1 class="text-white text-4xl md:text-5xl lg:text-6xl font-black leading-tight tracking-tight">
+                                CV Optimizer
+                            </h1>
+<p class="text-white/90 text-lg md:text-xl font-normal leading-relaxed">
+                                Beat the bots and land more interviews. Our AI analyzes your resume against job descriptions to ensure you pass Applicant Tracking Systems (ATS) with flying colors.
+                            </p>
+</div>
+<!-- Feature Checklists -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div class="flex items-center gap-3 p-3 rounded-lg bg-white/10 border border-white/5 backdrop-blur-sm">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="text-white font-medium">Match score analysis</span>
+</div>
+<div class="flex items-center gap-3 p-3 rounded-lg bg-white/10 border border-white/5 backdrop-blur-sm">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="text-white font-medium">Keyword gap detection</span>
+</div>
+<div class="flex items-center gap-3 p-3 rounded-lg bg-white/10 border border-white/5 backdrop-blur-sm">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="text-white font-medium">Instant cover letter</span>
+</div>
+<div class="flex items-center gap-3 p-3 rounded-lg bg-white/10 border border-white/5 backdrop-blur-sm">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<span class="text-white font-medium">Auto-formatting</span>
+</div>
+</div>
+<!-- CTA Section -->
+<div class="pt-4">
+<button class="group flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-primary text-base md:text-lg font-bold py-4 px-8 rounded-xl shadow-lg hover:shadow-xl hover:scale-[1.02] transition-all duration-200 w-full sm:w-auto">
+<span>Open CV Optimizer</span>
+<span class="material-symbols-outlined group-hover:translate-x-1 transition-transform">arrow_forward</span>
+</button>
+<p class="mt-4 text-white/60 text-sm font-medium">
+                                * Included in your Premium plan
+                            </p>
+</div>
+</div>
+<!-- Visual Side -->
+<div class="flex-1 w-full flex items-center justify-center lg:justify-end">
+<div class="relative w-full max-w-[400px] aspect-square">
+<!-- Floating Card 1: Resume Preview -->
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-80 bg-white rounded-2xl shadow-2xl rotate-[-6deg] overflow-hidden z-10 flex flex-col opacity-90">
+<div class="h-32 bg-slate-100 flex items-center justify-center">
+<div class="w-16 h-16 rounded-full bg-slate-200"></div>
+</div>
+<div class="p-4 flex flex-col gap-2">
+<div class="h-4 bg-slate-200 rounded w-3/4"></div>
+<div class="h-3 bg-slate-100 rounded w-full"></div>
+<div class="h-3 bg-slate-100 rounded w-5/6"></div>
+<div class="h-3 bg-slate-100 rounded w-full mt-2"></div>
+</div>
+<!-- Scanning Line Animation Simulation -->
+<div class="absolute top-0 left-0 w-full h-1 bg-primary/50 shadow-[0_0_15px_3px_rgba(66,69,240,0.5)] animate-scan" style="top: 40%;"></div>
+</div>
+<!-- Floating Card 2: The AI Badge -->
+<div class="absolute bottom-8 -right-4 md:right-0 glass-icon-container w-28 h-28 rounded-2xl flex items-center justify-center z-20 animate-bounce" style="animation-duration: 3s;">
+<span class="material-symbols-outlined text-white text-6xl" style="text-shadow: 0 4px 12px rgba(0,0,0,0.2);">smart_toy</span>
+</div>
+<!-- Floating Card 3: Score Badge -->
+<div class="absolute top-0 -left-4 md:left-0 glass-icon-container px-5 py-3 rounded-full flex items-center gap-3 z-20">
+<div class="radial-progress text-green-400 text-xs font-bold" style="--value:92;">92%</div>
+<div class="flex flex-col">
+<span class="text-white text-xs opacity-70">ATS Score</span>
+<span class="text-white font-bold">Excellent</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Quick Tips or Secondary Info (Optional Filler to ease the transition) -->
+<div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+<div class="bg-surface-dark border border-border-dark rounded-xl p-6 flex flex-col gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center text-primary mb-2">
+<span class="material-symbols-outlined">description</span>
+</div>
+<h3 class="text-white font-semibold">Upload Resume</h3>
+<p class="text-slate-400 text-sm">Upload your current PDF or DOCX resume to get started instantly.</p>
+</div>
+<div class="bg-surface-dark border border-border-dark rounded-xl p-6 flex flex-col gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center text-primary mb-2">
+<span class="material-symbols-outlined">work</span>
+</div>
+<h3 class="text-white font-semibold">Paste Job Description</h3>
+<p class="text-slate-400 text-sm">Tell us what job you are applying for so we can target keywords.</p>
+</div>
+<div class="bg-surface-dark border border-border-dark rounded-xl p-6 flex flex-col gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center text-primary mb-2">
+<span class="material-symbols-outlined">download</span>
+</div>
+<h3 class="text-white font-semibold">Export &amp; Apply</h3>
+<p class="text-slate-400 text-sm">Download your optimized resume and increase your callback rate.</p>
+</div>
+</div>
+</div>
+</main>
+</body></html>

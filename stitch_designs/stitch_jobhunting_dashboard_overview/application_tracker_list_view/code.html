@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>JobAI Tracker - List View</title>
+<!-- Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#16172b",
+                        "border-dark": "#2d2d42",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark min-h-screen text-slate-900 dark:text-white font-display antialiased selection:bg-primary/30 selection:text-primary-200">
+<div class="relative flex flex-col h-full w-full overflow-x-hidden">
+<!-- Top Navigation -->
+<header class="flex items-center justify-between border-b border-gray-200 dark:border-border-dark px-6 py-4 bg-white dark:bg-surface-dark sticky top-0 z-50">
+<div class="flex items-center gap-4">
+<div class="size-8 text-primary">
+<svg fill="none" viewbox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+<path clip-rule="evenodd" d="M12.0799 24L4 19.2479L9.95537 8.75216L18.04 13.4961L18.0446 4H29.9554L29.96 13.4961L38.0446 8.75216L44 19.2479L35.92 24L44 28.7521L38.0446 39.2479L29.96 34.5039L29.9554 44H18.0446L18.04 34.5039L9.95537 39.2479L4 28.7521L12.0799 24Z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+<h2 class="text-xl font-bold tracking-tight">JobAI Tracker</h2>
+</div>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors" href="#">Dashboard</a>
+<a class="text-sm font-medium text-primary hover:text-primary/80 transition-colors relative after:absolute after:bottom-[-21px] after:left-0 after:h-[2px] after:w-full after:bg-primary" href="#">Applications</a>
+<a class="text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors" href="#">Analytics</a>
+<a class="text-sm font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors" href="#">Settings</a>
+</nav>
+<div class="flex items-center gap-4">
+<button class="flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-primary transition-colors">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+<div class="bg-center bg-no-repeat bg-cover rounded-full size-10 border-2 border-slate-200 dark:border-border-dark" data-alt="User profile avatar showing a smiling person" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuDVtspnD12IToM2wFPi6M0sWkbpWaosKBGC9uS7RUGXjAanT6RNVmAxt8_xN7kMYjt2hl1qM-1nM5zdillej0Gq3bDi1JxAr2XKSoUeXefDu9cOxI_j23D752qSNpfdM80Vbrn1vQypQFhUdPJCI8gTYAT9yggQU34KAObmbCt2rqEbHYHHeDR2LcBRJQzRXSNPeHgDnvTLvRaGfijO6HGS_60OQGx3VY-cfCgDZBPX-HyblbvbnrMKX27eYYZXL7sC5yUguQZOsIE");'></div>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 px-4 md:px-8 py-8 w-full max-w-[1400px] mx-auto flex flex-col gap-6">
+<!-- Page Heading & Primary Action -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h1 class="text-3xl font-black tracking-tight text-slate-900 dark:text-white">My Applications</h1>
+<p class="text-slate-500 dark:text-slate-400 mt-1">Track and manage your job search progress.</p>
+</div>
+<button class="flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-white font-bold rounded-lg h-12 px-6 shadow-lg shadow-primary/25 transition-all active:scale-95">
+<span class="material-symbols-outlined text-[20px]">add</span>
+<span>Add Application</span>
+</button>
+</div>
+<!-- Toolbar: Search, Sort, View Toggle -->
+<div class="flex flex-col lg:flex-row gap-4 items-start lg:items-center justify-between bg-white dark:bg-surface-dark p-2 rounded-xl border border-slate-200 dark:border-border-dark shadow-sm">
+<!-- Search & Sort -->
+<div class="flex flex-1 flex-col sm:flex-row gap-2 w-full lg:w-auto">
+<!-- Search -->
+<div class="relative flex-1 min-w-[240px] group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">
+<span class="material-symbols-outlined">search</span>
+</span>
+<input class="w-full bg-slate-50 dark:bg-[#1c1c2e] border-none rounded-lg py-2.5 pl-10 pr-4 text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:ring-2 focus:ring-primary/50 transition-all" placeholder="Search companies, roles..." type="text"/>
+</div>
+<!-- Sort -->
+<div class="relative min-w-[180px] group">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors">
+<span class="material-symbols-outlined">sort</span>
+</span>
+<select class="w-full bg-slate-50 dark:bg-[#1c1c2e] border-none rounded-lg py-2.5 pl-10 pr-8 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-primary/50 cursor-pointer appearance-none transition-all">
+<option>Sort by: Newest</option>
+<option>Sort by: Oldest</option>
+<option>Sort by: Status</option>
+<option>Sort by: Salary</option>
+</select>
+<span class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+<span class="material-symbols-outlined text-[20px]">expand_more</span>
+</span>
+</div>
+</div>
+<!-- View Toggle Segmented Control -->
+<div class="flex bg-slate-100 dark:bg-[#1c1c2e] p-1 rounded-lg w-full sm:w-auto">
+<label class="flex-1 sm:flex-none cursor-pointer">
+<input checked="" class="peer sr-only" name="view_mode" type="radio" value="list"/>
+<div class="flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 transition-all peer-checked:bg-white dark:peer-checked:bg-primary peer-checked:text-primary dark:peer-checked:text-white peer-checked:shadow-sm">
+<span class="material-symbols-outlined text-[18px]">list</span>
+<span>List</span>
+</div>
+</label>
+<label class="flex-1 sm:flex-none cursor-pointer">
+<input class="peer sr-only" name="view_mode" type="radio" value="kanban"/>
+<div class="flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 transition-all peer-checked:bg-white dark:peer-checked:bg-primary peer-checked:text-primary dark:peer-checked:text-white peer-checked:shadow-sm">
+<span class="material-symbols-outlined text-[18px]">view_kanban</span>
+<span>Kanban</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Data Table -->
+<div class="w-full overflow-hidden rounded-xl border border-slate-200 dark:border-border-dark bg-white dark:bg-surface-dark shadow-sm">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-slate-200 dark:border-border-dark bg-slate-50 dark:bg-[#1c1c2e]">
+<th class="py-4 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[35%]">Job</th>
+<th class="py-4 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[15%]">Status</th>
+<th class="py-4 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[15%]">Applied</th>
+<th class="py-4 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[20%]">Last Update</th>
+<th class="py-4 px-6 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-[15%] text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-slate-100 dark:divide-border-dark">
+<!-- Row 1 -->
+<tr class="group hover:bg-slate-50 dark:hover:bg-[#1c1c2e]/50 transition-colors">
+<td class="py-4 px-6">
+<div class="flex items-center gap-4">
+<div class="size-10 rounded-lg bg-white dark:bg-white p-1 flex-shrink-0 border border-slate-200 dark:border-transparent">
+<img class="w-full h-full object-contain rounded-md" data-alt="Stripe logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDp3JH0h5loxeqfVdbfP-sN1mEXujtv41SS-sKLl5KofN2Uq-meK6zGteSNMd55ZFLsbIkSlSE7ZcefghCo1N5iNY221HaKmgwQiRck4cPzbGiy-e5gksghHPlXl_vfMxLeIr_6GhJ6WIE3fTrBZi03wz2ezDZmrBVqHG8F54xPA3tNepIiai5Wk17lg-ZqTENMQFXW4SKNNQHZ8hjal4YAXUxMbgZtJoG2lgeOBR6vU3BocUPmG_Hu9YSB-zppNU8A12UIJ9a46ns"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-slate-900 dark:text-white truncate">Senior Product Designer</span>
+<span class="material-symbols-outlined text-[16px] text-primary" title="High match with your profile">auto_awesome</span>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 truncate">Stripe</span>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                                        Interviewing
+                                    </span>
+</td>
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="text-sm text-slate-700 dark:text-slate-300">Oct 24, 2023</span>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="text-sm text-slate-500 dark:text-slate-400">2 hours ago</span>
+</td>
+<td class="py-4 px-6 text-right">
+<div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors" title="View Details">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-400/10 transition-colors" title="Edit Application">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors" title="Delete">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="group hover:bg-slate-50 dark:hover:bg-[#1c1c2e]/50 transition-colors bg-slate-50/30 dark:bg-[#18192a]/30">
+<td class="py-4 px-6">
+<div class="flex items-center gap-4">
+<div class="size-10 rounded-lg bg-white dark:bg-white p-1 flex-shrink-0 border border-slate-200 dark:border-transparent">
+<img class="w-full h-full object-contain rounded-md" data-alt="Airbnb logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD5JRMFKxybE4MvNkXKnkU0dWfuJ-Nv9DRd7QIzFFNmyNejb36jH85JKSiPhoGlprXErf77d7W3cdzDMX4KfbCiBbdJSf46WhnU-pJheyDWz_W6kc7UAROMHqocTeuxV5jX_wA-tfXe8KIzWYDMdK7YhMZbs6SQffTyJ6GUEMG3NHo6eOc2RdE1Ak_YR5qn-BN1CL5Qr8wzjYTifNmysBduN9lk8XH9SP1O7AbjrcnUTS28Z3uMsXpOcEnjPIrcm8aOuZybgSQNP9s"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-slate-900 dark:text-white truncate">Frontend Developer</span>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 truncate">Airbnb</span>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                        Applied
+                                    </span>
+</td>
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="text-sm text-slate-700 dark:text-slate-300">Oct 22, 2023</span>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="text-sm text-slate-500 dark:text-slate-400">1 day ago</span>
+</td>
+<td class="py-4 px-6 text-right">
+<div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="group hover:bg-slate-50 dark:hover:bg-[#1c1c2e]/50 transition-colors">
+<td class="py-4 px-6">
+<div class="flex items-center gap-4">
+<div class="size-10 rounded-lg bg-white dark:bg-white p-1 flex-shrink-0 border border-slate-200 dark:border-transparent">
+<img class="w-full h-full object-contain rounded-md" data-alt="Linear logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC1Q_JuvWzXno1bz2uie7XaksHNMDShxvuydy2GLvdOVGDTYowfElwGPd8MVtQ30Vw0bvfpLBi1Q2Tx3jzTxt_li1nYlBlovpoKpPuV6nzna8P9CorAH3KExTLrXZ778w--eMNSlNf7uASCXTy6njL2J-HP2nIbZSOuZBwoNUSucykmt1E8vKfGAOEChvZ-7v3x7r0kimzrJd_t4WKrbvonf5i7podXwvoI21BQ_Sxn9kahQUfIPr7d2t2JmQTqVYVm4LcXE_FEvmA"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-slate-900 dark:text-white truncate">UX Researcher</span>
+<span class="material-symbols-outlined text-[16px] text-primary" title="High match with your profile">auto_awesome</span>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 truncate">Linear</span>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20">
+                                        Offer
+                                    </span>
+</td>
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="text-sm text-slate-700 dark:text-slate-300">Oct 15, 2023</span>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="text-sm text-slate-500 dark:text-slate-400">3 days ago</span>
+</td>
+<td class="py-4 px-6 text-right">
+<div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="group hover:bg-slate-50 dark:hover:bg-[#1c1c2e]/50 transition-colors bg-slate-50/30 dark:bg-[#18192a]/30">
+<td class="py-4 px-6">
+<div class="flex items-center gap-4">
+<div class="size-10 rounded-lg bg-white dark:bg-white p-1 flex-shrink-0 border border-slate-200 dark:border-transparent">
+<img class="w-full h-full object-contain rounded-md" data-alt="Vercel logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBtk5zqopzUYezCCtp_t4to1Ri_h1L4plHHblfireZCBp3venl5sDSdZjJ_XIcYyWUM8nBxyIQt9XEQ-RjWTtuUAtgIkUE1AXkuSa591bwKmlqTY1YCMaLJlq0zdUqErVbGBWP8bM9E2E0jAJk_sOnDsUX8jydmrnHKqjUfSIzBZsOyIMvuXdIlznYf-WckUKTg9FProwxfpQ-TyeX4pI1fkL-4u3DGI3faP1jfy7rqESfvJkOUb3tU-sDy9oAyI5k4ZIwTi4eE8NY"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-slate-900 dark:text-white truncate">Product Manager</span>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 truncate">Vercel</span>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                                        Rejected
+                                    </span>
+</td>
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="text-sm text-slate-700 dark:text-slate-300">Oct 10, 2023</span>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="text-sm text-slate-500 dark:text-slate-400">1 week ago</span>
+</td>
+<td class="py-4 px-6 text-right">
+<div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="group hover:bg-slate-50 dark:hover:bg-[#1c1c2e]/50 transition-colors">
+<td class="py-4 px-6">
+<div class="flex items-center gap-4">
+<div class="size-10 rounded-lg bg-white dark:bg-white p-1 flex-shrink-0 border border-slate-200 dark:border-transparent">
+<img class="w-full h-full object-contain rounded-md" data-alt="Google logo" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAuFSV_90-IFNSx_wmFqGel9qXWasW2vqhqFh1nOUFXRPxai2LjZlUyV4imR3PEPZhTwYZwx_86ShN68n2qP6LQro5LUsfHdEhiLWydCxzCJXBMCpDNpWV7TATVk_NDLpjz_J5Mk6KyN8R8tCSL5RElt112Uqmpw-6afaiKzsTuOpwjWhJBOTpaAKqaCuK4u7fwRov-sqXijf6O0lUA-fnj2gpejS78ORnztJZnlhNdhkhJ2UIH3vbkcj-dtU0ola1un_UhOUXCdZI"/>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-bold text-slate-900 dark:text-white truncate">Senior Software Engineer</span>
+</div>
+<span class="text-sm text-slate-500 dark:text-slate-400 truncate">Google</span>
+</div>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                        Applied
+                                    </span>
+</td>
+<td class="py-4 px-6">
+<div class="flex flex-col">
+<span class="text-sm text-slate-700 dark:text-slate-300">Oct 05, 2023</span>
+</div>
+</td>
+<td class="py-4 px-6">
+<span class="text-sm text-slate-500 dark:text-slate-400">2 weeks ago</span>
+</td>
+<td class="py-4 px-6 text-right">
+<div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+<button class="p-2 rounded-lg text-slate-400 hover:text-primary hover:bg-primary/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">visibility</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-blue-400 hover:bg-blue-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">edit</span>
+</button>
+<button class="p-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-red-400/10 transition-colors">
+<span class="material-symbols-outlined text-[20px]">delete</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pagination -->
+<div class="flex items-center justify-between border-t border-slate-200 dark:border-border-dark px-6 py-4 bg-slate-50 dark:bg-[#1c1c2e]">
+<span class="text-sm text-slate-500 dark:text-slate-400">
+                        Showing <span class="font-medium text-slate-900 dark:text-white">1-5</span> of <span class="font-medium text-slate-900 dark:text-white">24</span> applications
+                    </span>
+<div class="flex gap-2">
+<button class="px-3 py-1.5 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-border-dark disabled:opacity-50 transition-colors" disabled="">Previous</button>
+<button class="px-3 py-1.5 rounded-md text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-border-dark transition-colors">Next</button>
+</div>
+</div>
+</div>
+</main>
+</div>
+</body></html>

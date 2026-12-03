@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Settings - Scraper Management</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "secondary-dark": "#181824",
+                        "surface-dark": "#232334"
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display antialiased text-slate-900 dark:text-white">
+<div class="relative flex h-screen w-full flex-col overflow-hidden">
+<div class="flex h-full grow">
+<!-- Side Navigation -->
+<div class="w-72 flex-none border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-secondary-dark flex flex-col justify-between p-4 h-full">
+<div class="flex flex-col gap-6">
+<div class="flex gap-3 px-2 py-2">
+<div class="bg-center bg-no-repeat bg-cover rounded-full size-12 shadow-inner border dark:border-slate-700" data-alt="Abstract geometric avatar gradient" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD2JAoHnjgYLLw5QvyGPww5iTYV2mSdFusvB33UUmg_PZlhxzXkCy3qpLmGQ_xwJyOb6bWEq3r8g-qc8NV0R9axulfvCfDEEwwVLd6U1McTb8uY-8Zm_JIbGkOT9grdmdI9geGMFapfvnjz8F-QxQ6YteAK_-NObc3cnTYVOeSDhIhAFs8jqEJOg8Q6jydLg9ggN47zGkEM_z3nLeulLfryXNWrO5SQMBx86Vq_F9Z2Q5BBxLA56Lef60rp0AJckR-ydIUTInBMGjA");'></div>
+<div class="flex flex-col justify-center">
+<h1 class="text-slate-900 dark:text-white text-base font-semibold leading-tight">Settings</h1>
+<p class="text-slate-500 dark:text-slate-400 text-sm font-normal leading-tight">JobHunter Pro</p>
+</div>
+</div>
+<div class="flex flex-col gap-1">
+<h3 class="px-3 pb-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Preferences</h3>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="text-sm font-medium">General</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">person</span>
+<span class="text-sm font-medium">Account</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-primary/10 text-primary dark:text-primary transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px] fill-1">database</span>
+<span class="text-sm font-medium">Scraping</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="text-sm font-medium">Notifications</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" href="#">
+<span class="material-symbols-outlined text-[20px]">extension</span>
+<span class="text-sm font-medium">Integrations</span>
+</a>
+</div>
+</div>
+<div class="px-3 py-2">
+<button class="flex w-full items-center gap-2 rounded-lg py-2 text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+<span class="material-symbols-outlined text-[20px]">logout</span>
+                        Log Out
+                    </button>
+</div>
+</div>
+<!-- Main Content -->
+<div class="flex-1 flex flex-col h-full overflow-hidden relative bg-background-light dark:bg-background-dark">
+<!-- Scrollable Area -->
+<div class="flex-1 overflow-y-auto p-8 lg:px-12 pb-24">
+<div class="max-w-3xl mx-auto flex flex-col gap-8">
+<!-- Header -->
+<div class="flex flex-col gap-2">
+<h2 class="text-2xl font-bold text-slate-900 dark:text-white">Scraper Configuration</h2>
+<p class="text-slate-500 dark:text-slate-400">Manage data sources, crawling frequency, and behavior limits.</p>
+</div>
+<!-- Section: Global Platforms -->
+<div class="flex flex-col gap-4">
+<h3 class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide px-1">Global Platforms</h3>
+<div class="flex flex-col gap-3">
+<!-- Card Item -->
+<label class="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-primary/50 dark:hover:border-primary/50 transition-all cursor-pointer shadow-sm">
+<div class="flex items-center gap-4">
+<div class="flex items-center justify-center size-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+<!-- LinkedIn-ish Icon -->
+<span class="material-symbols-outlined">work</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-slate-900 dark:text-white">LinkedIn Jobs</p>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-emerald-500"></span>
+<p class="text-xs text-slate-500 dark:text-slate-400">Operational</p>
+</div>
+</div>
+</div>
+<div class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox" value=""/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/30 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</div>
+</label>
+<!-- Card Item -->
+<label class="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-primary/50 dark:hover:border-primary/50 transition-all cursor-pointer shadow-sm">
+<div class="flex items-center gap-4">
+<div class="flex items-center justify-center size-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
+<!-- Indeed-ish Icon -->
+<span class="material-symbols-outlined">search</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-slate-900 dark:text-white">Indeed</p>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-emerald-500"></span>
+<p class="text-xs text-slate-500 dark:text-slate-400">Operational</p>
+</div>
+</div>
+</div>
+<div class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox" value=""/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/30 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</div>
+</label>
+<!-- Card Item -->
+<label class="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-primary/50 dark:hover:border-primary/50 transition-all cursor-pointer shadow-sm opacity-75">
+<div class="flex items-center gap-4">
+<div class="flex items-center justify-center size-10 rounded-lg bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400">
+<!-- Glassdoor-ish Icon -->
+<span class="material-symbols-outlined">door_front</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-slate-900 dark:text-white">Glassdoor</p>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-yellow-500"></span>
+<p class="text-xs text-slate-500 dark:text-slate-400">Maintenance</p>
+</div>
+</div>
+</div>
+<div class="relative inline-flex items-center cursor-pointer">
+<input class="sr-only peer" type="checkbox" value=""/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/30 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</div>
+</label>
+</div>
+</div>
+<!-- Section: Startups & Tech -->
+<div class="flex flex-col gap-4">
+<h3 class="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide px-1">Startups &amp; Tech</h3>
+<div class="flex flex-col gap-3">
+<!-- Card Item -->
+<label class="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-primary/50 dark:hover:border-primary/50 transition-all cursor-pointer shadow-sm">
+<div class="flex items-center gap-4">
+<div class="flex items-center justify-center size-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400">
+<span class="material-symbols-outlined">rocket_launch</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-slate-900 dark:text-white">Y Combinator</p>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-emerald-500"></span>
+<p class="text-xs text-slate-500 dark:text-slate-400">Operational</p>
+</div>
+</div>
+</div>
+<div class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox" value=""/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/30 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</div>
+</label>
+<!-- Card Item -->
+<label class="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 hover:border-primary/50 dark:hover:border-primary/50 transition-all cursor-pointer shadow-sm">
+<div class="flex items-center gap-4">
+<div class="flex items-center justify-center size-10 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400">
+<span class="material-symbols-outlined">handshake</span>
+</div>
+<div class="flex flex-col">
+<p class="text-base font-semibold text-slate-900 dark:text-white">Wellfound</p>
+<div class="flex items-center gap-2">
+<span class="flex size-2 rounded-full bg-emerald-500"></span>
+<p class="text-xs text-slate-500 dark:text-slate-400">Operational</p>
+</div>
+</div>
+</div>
+<div class="relative inline-flex items-center cursor-pointer">
+<input checked="" class="sr-only peer" type="checkbox" value=""/>
+<div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/20 dark:peer-focus:ring-primary/30 rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</div>
+</label>
+</div>
+</div>
+<!-- Divider -->
+<div class="h-px bg-slate-200 dark:bg-slate-700 my-2"></div>
+<!-- Section: Crawling Behavior -->
+<div class="flex flex-col gap-6">
+<h3 class="text-lg font-bold text-slate-900 dark:text-white">Crawling Behavior</h3>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Rate Limiting -->
+<div class="col-span-1 md:col-span-2 p-6 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 shadow-sm">
+<div class="flex justify-between items-start mb-6">
+<div class="flex flex-col">
+<h4 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Rate Limiting</h4>
+<p class="text-sm text-slate-500 dark:text-slate-400">Control the frequency of requests to avoid IP bans.</p>
+</div>
+<span class="px-2 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded text-xs font-semibold">Caution: &gt; 2 req/s</span>
+</div>
+<div class="flex flex-col gap-4">
+<div class="flex justify-between items-center text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wide">
+<span>Safe</span>
+<span class="text-primary font-bold text-sm normal-case">0.5 req/s</span>
+<span>Aggressive</span>
+</div>
+<input class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer dark:bg-slate-700 accent-primary focus:outline-none focus:ring-2 focus:ring-primary/50" max="5.0" min="0.1" step="0.1" type="range" value="0.5"/>
+</div>
+</div>
+<!-- Results Per Source -->
+<div class="col-span-1 p-6 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+<div class="mb-4">
+<h4 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Max Results per Source</h4>
+<p class="text-sm text-slate-500 dark:text-slate-400">Limit items fetched per crawl session.</p>
+</div>
+<div class="flex items-center">
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+<span class="material-symbols-outlined text-slate-400 text-[20px]">list_alt</span>
+</div>
+<input class="bg-slate-50 dark:bg-secondary-dark border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white text-sm rounded-lg focus:ring-primary focus:border-primary block w-full pl-10 p-2.5" id="results-input" max="500" min="10" type="number" value="50"/>
+</div>
+</div>
+</div>
+<!-- Retry Attempts -->
+<div class="col-span-1 p-6 rounded-xl bg-white dark:bg-surface-dark border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col justify-between">
+<div class="mb-4">
+<h4 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Auto-Retry Attempts</h4>
+<p class="text-sm text-slate-500 dark:text-slate-400">Retries on failed requests.</p>
+</div>
+<div class="flex items-center">
+<div class="relative w-full">
+<div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+<span class="material-symbols-outlined text-slate-400 text-[20px]">replay</span>
+</div>
+<input class="bg-slate-50 dark:bg-secondary-dark border border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white text-sm rounded-lg focus:ring-primary focus:border-primary block w-full pl-10 p-2.5" id="retry-input" max="10" min="0" type="number" value="3"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer / Action Bar -->
+<div class="sticky bottom-0 z-20 w-full bg-white dark:bg-secondary-dark border-t border-slate-200 dark:border-slate-800 px-8 lg:px-12 py-4 flex items-center justify-end gap-3 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] dark:shadow-[0_-4px_20px_-5px_rgba(0,0,0,0.5)]">
+<button class="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 bg-transparent hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors">
+                        Cancel
+                    </button>
+<button class="px-4 py-2 text-sm font-medium text-primary border border-primary/30 hover:bg-primary/5 rounded-lg transition-colors">
+                        Apply
+                    </button>
+<button class="px-6 py-2 text-sm font-medium text-white bg-primary hover:bg-primary/90 rounded-lg shadow-lg shadow-primary/20 transition-all transform active:scale-95">
+                        Save Changes
+                    </button>
+</div>
+</div>
+</div>
+</div>
+</body></html>

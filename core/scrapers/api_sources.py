@@ -1,0 +1,487 @@
+#!/usr/bin/env python3
+"""
+API-based job sources (no HTML scraping, so they aren't blocked by bot walls).
+
+Free, no key:    Remotive, Arbeitnow, Jobicy, Himalayas, Working Nomads
+Free key needed: Jooble (covers Turkey + 70 countries), Adzuna (16 countries)
+
+Rules for every source here:
+- Never fabricate jobs. On any failure return [] and record the error in stats.
+- Keys are read from the environment at call time, so Settings changes apply
+  without a restart.
+"""
+
+import html
+import os
+import re
+from datetime import datetime, timezone
+from typing import Any, Dict, List, Optional
+
+from core.database.models import Company, Currency, Job, JobType, Location, Salary
+from core.scrapers.base_scraper import RequestsScraper
+from core.utils.location_data import COUNTRIES, country_of, normalize
+
+_TAG_RE = re.compile(r"<[^>]+>")
+
+
+# ----------------------------------------------------------------------------
+# helpers
+# ----------------------------------------------------------------------------
+
+def strip_html(text: Any, limit: int = 4000) -> str:
+    text = _TAG_RE.sub(" ", str(text or ""))
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()[:limit]
+
+
+def _tokens(text: str) -> List[str]:
+    return [t for t in re.split(r"[^a-z0-9+#.]+", normalize(text)) if len(t) > 1]
+
+
+def keywords_match(keywords: str, *fields: str) -> bool:
+    """All keyword tokens must appear somewhere in the given fields."""
+    wanted = _tokens(keywords)
+    if not wanted:
+        return True
+    haystack = normalize(" ".join(f for f in fields if f))
+    return all(tok in haystack for tok in wanted)
+
+
+def _location_terms(query_location: str) -> List[str]:
+    """Normalized search terms for a query like 'Istanbul, Turkey' (incl. country aliases)."""
+    terms: List[str] = []
+    for part in [p.strip() for p in (query_location or "").split(",") if p.strip()]:
+        key = normalize(part)
+        terms.append(key)
+        for country, (aliases, _cities) in COUNTRIES.items():
+            names = [normalize(country)] + [normalize(a) for a in aliases]
+            if key in names:
+                terms.extend(n for n in names if len(n) > 2)
+    return list(dict.fromkeys(terms))
+
+
+def location_ok(query_location: str, job_location_text: str, remote: bool = False) -> bool:
+    """True if the job can serve the requested location.
+
+    Empty/'remote' queries accept everything. Otherwise the job must mention the
+    place, or be open worldwide/anywhere (remote boards).
+    """
+    q = normalize(query_location)
+    if not q or q.startswith("remote"):
+        return True
+    text = normalize(job_location_text)
+    if any(w in text for w in ("worldwide", "anywhere", "global", "world wide")):
+        return True
+    return any(term in text for term in _location_terms(query_location))
+
+
+def infer_job_type(*fields: str) -> JobType:
+    text = normalize(" ".join(f for f in fields if f))
+    if re.search(r"\b(civil|construction|structural|geotechnical|surveyor|site engineer|architect)", text):
+        return JobType.CIVIL_ENGINEERING
+    if re.search(r"\b(software|developer|devops|backend|frontend|full.?stack|data scientist|"
+                 r"machine learning|engineer(ing)? manager|programmer|sre|qa engineer|python|java)", text):
+        return JobType.IT_PROGRAMMING
+    if re.search(r"\b(freelance|contractor)\b", text):
+        return JobType.FREELANCE
+    if re.search(r"\b(marketing|seo|content|growth|social media)\b", text):
+        return JobType.DIGITAL_MARKETING
+    return JobType.OTHER
+
+
+def make_salary(low, high, currency: str = "USD", period: str = "year") -> Optional[Salary]:
+    def num(v):
+        try:
+            v = float(v)
+            return v if v > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    low, high = num(low), num(high)
+    if low is None and high is None:
+        return None
+    try:
+        cur = Currency((currency or "USD").upper())
+    except ValueError:
+        cur = Currency.USD
+    period = {"yearly": "year", "annual": "year", "monthly": "month", "hourly": "hour"}.get(
+        str(period).lower(), str(period).lower() or "year")
+    return Salary(min_amount=low, max_amount=high, currency=cur, period=period)
+
+
+def parse_date(value: Any) -> Optional[datetime]:
+    if value in (None, "", 0):
+        return None
+    try:
+        if isinstance(value, (int, float)) or str(value).isdigit():
+            return datetime.fromtimestamp(int(value))
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        return dt.astimezone().replace(tzinfo=None) if dt.tzinfo else dt
+    except (ValueError, OSError):
+        return None
+
+
+def _listify(value: Any) -> List[str]:
+    if isinstance(value, list):
+        return [str(v) for v in value]
+    if isinstance(value, str) and value.strip():
+        return [v.strip() for v in value.strip("[]").replace("'", "").split(",") if v.strip()]
+    return []
+
+
+class ApiSourceScraper(RequestsScraper):
+    """Shared plumbing for JSON API sources."""
+
+    SOURCE = ""
+    requires_key = False
+
+    def setup(self):
+        super().setup()
+        # APIs don't need the human-like 1-3s delay the HTML scrapers use
+        self.rate_limiter.min_delay = 0.1
+        self.rate_limiter.max_delay = 0.4
+        self.session.headers.update({"Accept": "application/json",
+                                     "User-Agent": "Mozilla/5.0 (JobHunterBot personal job search)"})
+
+    def get_job_details(self, job_url: str):
+        """Listing data from the API already includes the full description."""
+        return None
+
+    def _get_json(self, url: str, **kwargs) -> Optional[Any]:
+        response = self.safe_request(url, **kwargs)
+        if response is None:
+            return None
+        try:
+            import json
+            return json.loads(response.content.decode("utf-8", "replace"))   # feeds often omit charset
+        except ValueError as exc:
+            self.stats["errors"].append(f"Invalid JSON from {self.SOURCE}: {exc}")
+            return None
+
+    def _job(self, *, title, company, description, url, location_text, remote,
+             salary=None, posted=None, employment="full_time", tags=None, country=None) -> Job:
+        city = None if remote and not location_text else (location_text or None)
+        job = Job(
+            title=strip_html(title, 200),
+            company=Company(name=strip_html(company, 120) or "Unknown"),
+            location=Location(city=city, country=country, is_remote=bool(remote)),
+            description=strip_html(description),
+            url=url,
+            source=self.SOURCE,
+            job_type=infer_job_type(title, " ".join(tags or [])),
+            employment_type=employment,
+            salary=salary,
+            posted_date=posted,
+            extra_data={"source_platform": self.SOURCE.lower(), "tags": tags or [],
+                        "location_text": location_text or ""},
+        )
+        self.stats["jobs_scraped"] += 1
+        return job
+
+
+# ----------------------------------------------------------------------------
+# Free, no key
+# ----------------------------------------------------------------------------
+
+class RemotiveScraper(ApiSourceScraper):
+    SOURCE = "Remotive"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        data = self._get_json("https://remotive.com/api/remote-jobs", params={"search": keywords, "limit": 200})
+        jobs: List[Job] = []
+        for item in (data or {}).get("jobs", []):
+            loc = item.get("candidate_required_location") or "Worldwide"
+            if not location_ok(location, loc, remote=True):
+                continue
+            tags = _listify(item.get("tags"))
+            if not keywords_match(keywords, item.get("title", ""), item.get("category", ""), " ".join(tags),
+                                  strip_html(item.get("description"), 1500)):
+                continue
+            salary_text = item.get("salary") or ""
+            jobs.append(self._job(
+                title=item.get("title"), company=item.get("company_name"),
+                description=item.get("description"), url=item.get("url"),
+                location_text=f"Remote ({loc})", remote=True, posted=parse_date(item.get("publication_date")),
+                employment=str(item.get("job_type") or "full_time").lower(), tags=tags))
+            if salary_text:
+                jobs[-1].extra_data["salary_text"] = salary_text
+            if len(jobs) >= limit:
+                break
+        return jobs
+
+
+class ArbeitnowScraper(ApiSourceScraper):
+    """Europe-focused (Germany, Netherlands, Austria, ...) incl. relocation/visa-friendly roles."""
+    SOURCE = "Arbeitnow"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        jobs: List[Job] = []
+        for page in range(1, 6):
+            data = self._get_json("https://www.arbeitnow.com/api/job-board-api", params={"page": page})
+            items = (data or {}).get("data", [])
+            if not items:
+                break
+            for item in items:
+                loc = item.get("location") or ""
+                remote = bool(item.get("remote"))
+                tags = _listify(item.get("tags"))
+                # Arbeitnow remote roles are still Germany/EU-hiring, not worldwide
+                if not location_ok(location, f"{loc} Germany", remote):
+                    continue
+                if not keywords_match(keywords, item.get("title", ""), " ".join(tags),
+                                      strip_html(item.get("description"), 1500)):
+                    continue
+                jobs.append(self._job(
+                    title=item.get("title"), company=item.get("company_name"),
+                    description=item.get("description"), url=item.get("url"),
+                    location_text=loc, remote=remote, country="Germany" if not remote else None,
+                    posted=parse_date(item.get("created_at")), tags=tags))
+                if len(jobs) >= limit:
+                    return jobs
+        return jobs
+
+
+class JobicyScraper(ApiSourceScraper):
+    SOURCE = "Jobicy"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        data = self._get_json("https://jobicy.com/api/v2/remote-jobs", params={"count": 50, "tag": keywords})
+        jobs: List[Job] = []
+        for item in (data or {}).get("jobs", []):
+            geo = item.get("jobGeo") or "Anywhere"
+            if not location_ok(location, geo, remote=True):
+                continue
+            jobs.append(self._job(
+                title=item.get("jobTitle"), company=item.get("companyName"),
+                description=item.get("jobDescription") or item.get("jobExcerpt"), url=item.get("url"),
+                location_text=f"Remote ({geo})", remote=True, posted=parse_date(item.get("pubDate")),
+                salary=make_salary(item.get("salaryMin"), item.get("salaryMax"),
+                                   item.get("salaryCurrency"), item.get("salaryPeriod") or "year"),
+                employment=(_listify(item.get("jobTypeSlugs")) or ["full_time"])[0].replace("-", "_"),
+                tags=_listify(item.get("jobIndustry"))))
+            if len(jobs) >= limit:
+                break
+        return jobs
+
+
+class HimalayasScraper(ApiSourceScraper):
+    SOURCE = "Himalayas"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        jobs: List[Job] = []
+        for page in (1, 2):
+            data = self._get_json("https://himalayas.app/jobs/api/search", params={"q": keywords, "page": page})
+            items = (data or {}).get("jobs", [])
+            if not items:
+                break
+            for item in items:
+                restrictions = ", ".join(_listify(item.get("locationRestrictions"))) or "Worldwide"
+                if not location_ok(location, restrictions, remote=True):
+                    continue
+                jobs.append(self._job(
+                    title=item.get("title"), company=item.get("companyName"),
+                    description=item.get("description") or item.get("excerpt"),
+                    url=item.get("applicationLink") or item.get("guid"),
+                    location_text=f"Remote ({restrictions[:60]})", remote=True,
+                    posted=parse_date(item.get("pubDate")),
+                    salary=make_salary(item.get("minSalary"), item.get("maxSalary"),
+                                       item.get("currency"), item.get("salaryPeriod") or "year"),
+                    employment=str(item.get("employmentType") or "full_time").lower().replace(" ", "_"),
+                    tags=_listify(item.get("parentCategories"))))
+                if len(jobs) >= limit:
+                    return jobs
+        return jobs
+
+
+class WorkingNomadsScraper(ApiSourceScraper):
+    SOURCE = "WorkingNomads"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        data = self._get_json("https://www.workingnomads.com/api/exposed_jobs/") or []
+        jobs: List[Job] = []
+        for item in data:
+            loc = item.get("location") or "Worldwide"
+            tags = _listify(item.get("tags"))
+            if not location_ok(location, loc, remote=True):
+                continue
+            if not keywords_match(keywords, item.get("title", ""), item.get("category_name", ""),
+                                  " ".join(tags), strip_html(item.get("description"), 1500)):
+                continue
+            jobs.append(self._job(
+                title=item.get("title"), company=item.get("company_name"),
+                description=item.get("description"), url=item.get("url"),
+                location_text=f"Remote ({loc})", remote=True, posted=parse_date(item.get("pub_date")), tags=tags))
+            if len(jobs) >= limit:
+                break
+        return jobs
+
+
+# ----------------------------------------------------------------------------
+# Free API key required
+# ----------------------------------------------------------------------------
+
+class JoobleAPIScraper(ApiSourceScraper):
+    """Jooble official API - aggregator covering Turkey and ~70 countries.
+    Free key: https://jooble.org/api/about  (set JOOBLE_API_KEY)"""
+    SOURCE = "Jooble"
+    requires_key = True
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        key = os.environ.get("JOOBLE_API_KEY", "").strip()
+        if not key:
+            self.stats["errors"].append("JOOBLE_API_KEY not set (free at jooble.org/api/about)")
+            return []
+        jobs: List[Job] = []
+        for page in (1, 2):
+            response = self.safe_request(
+                f"https://jooble.org/api/{key}", method="POST",
+                json={"keywords": keywords, "location": location, "page": page})
+            if response is None:
+                break
+            try:
+                items = response.json().get("jobs", [])
+            except ValueError:
+                break
+            if not items:
+                break
+            wanted_country = country_of(location)
+            for item in items:
+                loc = item.get("location") or location
+                # Jooble's global index is US-heavy and geocodes foreign names to US towns
+                # (London -> London, KY; Turkey -> Turkey, TX). Drop those mismatches.
+                if wanted_country not in (None, "United States") and re.search(r",\s*[A-Z]{2}$", loc):
+                    continue
+                jobs.append(self._job(
+                    title=item.get("title"), company=item.get("company"),
+                    description=item.get("snippet"), url=item.get("link"),
+                    location_text=loc, remote="remote" in normalize(loc + " " + item.get("title", "")),
+                    posted=parse_date(item.get("updated")),
+                    employment=str(item.get("type") or "full_time").lower().replace(" ", "_")))
+                if item.get("salary"):
+                    jobs[-1].extra_data["salary_text"] = item["salary"]
+                if len(jobs) >= limit:
+                    return jobs
+        return jobs
+
+
+class AdzunaAPIScraper(ApiSourceScraper):
+    """Adzuna official API. Free keys: https://developer.adzuna.com  (ADZUNA_APP_ID / ADZUNA_APP_KEY).
+    Adzuna has no Turkey index - supported countries only."""
+    SOURCE = "Adzuna"
+    requires_key = True
+
+    COUNTRY_CODES = {
+        "United Kingdom": "gb", "United States": "us", "Australia": "au", "Austria": "at", "Brazil": "br",
+        "Canada": "ca", "Germany": "de", "Spain": "es", "France": "fr", "India": "in", "Italy": "it",
+        "Mexico": "mx", "Netherlands": "nl", "New Zealand": "nz", "Poland": "pl", "Singapore": "sg",
+        "South Africa": "za",
+    }
+
+    CURRENCIES = {"gb": "GBP", "us": "USD", "au": "AUD", "ca": "CAD", "in": "INR", "sg": "SGD",
+                  "at": "EUR", "de": "EUR", "es": "EUR", "fr": "EUR", "it": "EUR", "nl": "EUR"}
+
+    def _country(self, location: str) -> Optional[str]:
+        for part in reversed([p.strip() for p in (location or "").split(",") if p.strip()]):
+            for country, (aliases, _c) in COUNTRIES.items():
+                if normalize(part) in [normalize(country)] + [normalize(a) for a in aliases] \
+                        and country in self.COUNTRY_CODES:
+                    return self.COUNTRY_CODES[country]
+        return None
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        app_id, app_key = os.environ.get("ADZUNA_APP_ID", "").strip(), os.environ.get("ADZUNA_APP_KEY", "").strip()
+        if not (app_id and app_key):
+            self.stats["errors"].append("ADZUNA_APP_ID / ADZUNA_APP_KEY not set (free at developer.adzuna.com)")
+            return []
+        code = self._country(location)
+        if not code:
+            self.stats["errors"].append(f"Adzuna has no index for '{location or 'this location'}'")
+            return []
+        where = location.split(",")[0].strip() if "," in location else ""
+        data = self._get_json(
+            f"https://api.adzuna.com/v1/api/jobs/{code}/search/1",
+            params={"app_id": app_id, "app_key": app_key, "results_per_page": min(limit, 50),
+                    "what": keywords, "where": where, "content-type": "application/json"})
+        jobs: List[Job] = []
+        for item in (data or {}).get("results", []):
+            loc = (item.get("location") or {}).get("display_name", "")
+            jobs.append(self._job(
+                title=item.get("title"), company=(item.get("company") or {}).get("display_name"),
+                description=item.get("description"), url=item.get("redirect_url"),
+                location_text=loc, remote="remote" in normalize(item.get("title", "")),
+                posted=parse_date(item.get("created")),
+                salary=(make_salary(item.get("salary_min"), item.get("salary_max"), self.CURRENCIES[code])
+                        if code in self.CURRENCIES else None),
+                employment=(item.get("contract_time") or "full_time")))
+        return jobs
+
+
+# ----------------------------------------------------------------------------
+# Public feeds that replace the old (broken, sample-returning) HTML scrapers
+# ----------------------------------------------------------------------------
+
+class RemoteOKAPIScraper(ApiSourceScraper):
+    """RemoteOK public JSON feed. Terms: link back to the job URL (we store the RemoteOK URL)."""
+    SOURCE = "RemoteOK"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        data = self._get_json("https://remoteok.com/api")
+        jobs: List[Job] = []
+        for item in (data or []):
+            if not isinstance(item, dict) or not item.get("position"):
+                continue   # first element is the legal notice
+            loc = item.get("location") or "Worldwide"
+            tags = _listify(item.get("tags"))
+            if not location_ok(location, loc, remote=True):
+                continue
+            if not keywords_match(keywords, item.get("position", ""), " ".join(tags),
+                                  strip_html(item.get("description"), 1500)):
+                continue
+            jobs.append(self._job(
+                title=item.get("position"), company=item.get("company"),
+                description=item.get("description"), url=item.get("url") or item.get("apply_url"),
+                location_text=f"Remote ({loc})", remote=True, posted=parse_date(item.get("epoch")),
+                salary=make_salary(item.get("salary_min"), item.get("salary_max"), "USD"), tags=tags))
+            if len(jobs) >= limit:
+                break
+        return jobs
+
+
+class WeWorkRemotelyRSSScraper(ApiSourceScraper):
+    """We Work Remotely RSS feed (all categories)."""
+    SOURCE = "WeWorkRemotely"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        import xml.etree.ElementTree as ET
+        from email.utils import parsedate_to_datetime
+
+        response = self.safe_request("https://weworkremotely.com/remote-jobs.rss",
+                                     headers={"Accept": "application/rss+xml, application/xml"})
+        if response is None:
+            return []
+        try:
+            root = ET.fromstring(response.content)
+        except ET.ParseError as exc:
+            self.stats["errors"].append(f"WWR RSS parse error: {exc}")
+            return []
+        jobs: List[Job] = []
+        for item in root.iter("item"):
+            raw_title = item.findtext("title") or ""
+            company, _, title = raw_title.partition(":")
+            title, company = (title.strip(), company.strip()) if title else (raw_title, "Unknown")
+            region = item.findtext("region") or "Anywhere in the World"
+            description = item.findtext("description") or ""
+            if not location_ok(location, region, remote=True):
+                continue
+            if not keywords_match(keywords, title, item.findtext("category") or "", strip_html(description, 1500)):
+                continue
+            try:
+                posted = parsedate_to_datetime(item.findtext("pubDate")).astimezone().replace(tzinfo=None)
+            except (TypeError, ValueError):
+                posted = None
+            jobs.append(self._job(
+                title=title, company=company, description=description, url=item.findtext("link"),
+                location_text=f"Remote ({region})", remote=True, posted=posted,
+                tags=[item.findtext("category")] if item.findtext("category") else []))
+            if len(jobs) >= limit:
+                break
+        return jobs

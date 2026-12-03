@@ -70,7 +70,7 @@ class LinkedInScraper(RequestsScraper):
                     self.logger.info(f"Trying approach {i+1}: {approach.__name__}")
                     jobs = approach(keywords, location, limit)
                     
-                    if jobs and len(jobs) >= 3:  # Got reasonable results
+                    if jobs:  # Got reasonable results
                         self.logger.info(f"✅ Approach {i+1} successful: {len(jobs)} jobs")
                         break
                     elif jobs:

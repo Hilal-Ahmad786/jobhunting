@@ -23,16 +23,19 @@ class JobType(Enum):
 
 
 class ApplicationStatus(Enum):
-    """Application status enumeration"""
-    DRAFT = "draft"
-    APPLIED = "applied"
-    REVIEWED = "reviewed"
+    """Application status enumeration — canonical states aligned with career-ops."""
+    EVALUATED = "evaluated"         # Scored, awaiting decision (career-ops: Evaluated)
+    DRAFT = "draft"                 # In progress, not yet applied
+    APPLIED = "applied"             # Application sent (career-ops: Applied)
+    RESPONDED = "responded"         # Company responded (career-ops: Responded)
     INTERVIEW_SCHEDULED = "interview_scheduled"
-    INTERVIEWED = "interviewed"
-    OFFER_RECEIVED = "offer_received"
+    INTERVIEWED = "interviewed"     # Interview completed (career-ops: Interview)
+    OFFER_RECEIVED = "offer_received"   # Offer received (career-ops: Offer)
     ACCEPTED = "accepted"
-    REJECTED = "rejected"
+    REJECTED = "rejected"           # Rejected by company (career-ops: Rejected)
     WITHDRAWN = "withdrawn"
+    DISCARDED = "discarded"         # Discarded by candidate (career-ops: Discarded)
+    SKIP = "skip"                   # Doesn't fit — don't apply (career-ops: SKIP)
 
 
 class Currency(Enum):
@@ -46,6 +49,14 @@ class Currency(Enum):
     NOK = "NOK"
     SEK = "SEK"
     DKK = "DKK"
+    INR = "INR"  # Indian Rupee
+    AED = "AED"  # UAE Dirham
+    SAR = "SAR"  # Saudi Riyal
+    SGD = "SGD"  # Singapore Dollar
+    MYR = "MYR"  # Malaysian Ringgit
+    PHP = "PHP"  # Philippine Peso
+    IDR = "IDR"  # Indonesian Rupiah
+    VND = "VND"  # Vietnamese Dong
 
 
 @dataclass
@@ -197,9 +208,13 @@ class Job:
     # Internal tracking
     id: Optional[int] = None
     is_bookmarked: bool = False
-    match_score: Optional[float] = None  # AI-calculated match score 0-100
+    match_score: Optional[float] = None   # Legacy: 0-100 scale
+    evaluation_score: Optional[float] = None  # career-ops style: 1-5 scale
+    legitimacy_tier: Optional[str] = None     # "High Confidence" / "Proceed with Caution" / "Suspicious"
+    archetype: Optional[str] = None           # Detected role archetype
+    evaluation_report: Optional[str] = None  # JSON blob from JobEvaluator
     notes: str = ""
-    
+
     # Additional metadata
     extra_data: Dict[str, Any] = field(default_factory=dict)
     
@@ -252,6 +267,10 @@ class Job:
             'scraped_date': self.scraped_date.isoformat(),
             'is_bookmarked': self.is_bookmarked,
             'match_score': self.match_score,
+            'evaluation_score': self.evaluation_score,
+            'legitimacy_tier': self.legitimacy_tier,
+            'archetype': self.archetype,
+            'evaluation_report': self.evaluation_report,
             'notes': self.notes,
             'extra_data': self.extra_data
         }

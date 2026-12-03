@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Profile Wizard - Step 6</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#1e2126",
+                        "surface-light": "#ffffff",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for clean look */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b3c54; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555; 
+        }
+        
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .icon-filled {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-white antialiased min-h-screen flex flex-col">
+<!-- Stepper Section -->
+<div class="w-full border-b border-slate-200 dark:border-slate-800 bg-surface-light dark:bg-surface-dark sticky top-0 z-10">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-3xl">auto_awesome</span>
+<span class="font-bold text-lg tracking-tight">JobHunter.ai</span>
+</div>
+<!-- Visual Stepper -->
+<div class="hidden md:flex items-center gap-4">
+<!-- Completed Steps -->
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</div>
+<div class="w-8 h-1 rounded-full bg-green-500/20"></div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</div>
+<div class="w-8 h-1 rounded-full bg-green-500/20"></div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</div>
+<div class="w-8 h-1 rounded-full bg-green-500/20"></div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</div>
+<div class="w-8 h-1 rounded-full bg-green-500/20"></div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-green-500/20 text-green-500">
+<span class="material-symbols-outlined text-sm font-bold">check</span>
+</div>
+<div class="w-8 h-1 rounded-full bg-primary/20"></div>
+</div>
+<!-- Active Step -->
+<div class="flex items-center gap-2">
+<div class="flex items-center justify-center w-8 h-8 rounded-full bg-primary text-white shadow-[0_0_15px_rgba(66,69,240,0.5)]">
+<span class="text-sm font-bold">6</span>
+</div>
+<span class="text-sm font-medium text-primary ml-2">Review</span>
+</div>
+</div>
+<div class="text-sm text-slate-500 dark:text-slate-400">Step 6 of 6</div>
+</div>
+</div>
+<!-- Main Content -->
+<main class="flex-grow flex justify-center py-8 px-4 sm:px-6">
+<div class="w-full max-w-6xl flex flex-col gap-8">
+<!-- Page Heading -->
+<div class="flex flex-col gap-2">
+<h1 class="text-3xl md:text-4xl font-black tracking-tight">Review your Profile</h1>
+<p class="text-slate-500 dark:text-slate-400 text-lg max-w-2xl">Double-check your details to ensure the AI matches you with the best opportunities before we launch your search.</p>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Left Column (Summary Cards) -->
+<div class="lg:col-span-8 flex flex-col gap-6">
+<!-- Personal Info Card -->
+<div class="bg-surface-light dark:bg-surface-dark rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 hover:border-primary/50 transition-colors group">
+<div class="flex justify-between items-start mb-4">
+<h2 class="text-lg font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">person</span>
+                                Personal Info
+                            </h2>
+<button class="text-sm font-medium text-primary hover:text-primary/80 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                Edit <span class="material-symbols-outlined text-sm">edit</span>
+</button>
+</div>
+<div class="flex gap-5 items-center">
+<div class="shrink-0">
+<div class="bg-center bg-no-repeat bg-cover rounded-full h-20 w-20 ring-4 ring-slate-100 dark:ring-white/5" data-alt="Portrait of Alex Johnson" style='background-image: url("https://lh3.googleusercontent.com/aida-public/AB6AXuD2bhF4A8bEambEcwcdYmQx0sdMoajwR0u9FtOOkS4anlLIRaxk3QIJKU2FRgaQGXSSPmQaTSyxh3aoB4xSzHFiYwSTZ7D3Ou9gS1If-SnPffBkGidWBfYeLt6TTTkWy7igX8uc39afFTfQYUU6LgAJ_eFkVM83N6P1guqdAB6PP4S_mKEdOH7HWLC7RIXB04NGLncCZjbTCDvgvKjPKFXmFafQPlZv_qXN9zAxJZLVAvjuEPJPC8yPAwZLejfgyy4DI25khKUniD4");'></div>
+</div>
+<div class="flex flex-col justify-center gap-1">
+<p class="text-xl font-bold leading-tight">Alex Johnson</p>
+<p class="text-slate-500 dark:text-slate-400 text-sm">Senior Product Designer</p>
+<div class="flex flex-wrap gap-4 mt-1">
+<div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
+<span class="material-symbols-outlined text-[16px]">mail</span> alex@example.com
+                                    </div>
+<div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
+<span class="material-symbols-outlined text-[16px]">call</span> +1 (555) 123-4567
+                                    </div>
+<div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs">
+<span class="material-symbols-outlined text-[16px]">location_on</span> San Francisco, CA
+                                    </div>
+</div>
+</div>
+</div>
+</div>
+<!-- Professional Background Card -->
+<div class="bg-surface-light dark:bg-surface-dark rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 hover:border-primary/50 transition-colors group">
+<div class="flex justify-between items-start mb-6">
+<h2 class="text-lg font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">work_history</span>
+                                Professional Background
+                            </h2>
+<button class="text-sm font-medium text-primary hover:text-primary/80 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                Edit <span class="material-symbols-outlined text-sm">edit</span>
+</button>
+</div>
+<div class="relative pl-4 border-l-2 border-slate-200 dark:border-slate-700/50 space-y-8">
+<!-- Item 1 -->
+<div class="relative">
+<div class="absolute -left-[21px] top-1 h-3 w-3 rounded-full bg-primary ring-4 ring-surface-light dark:ring-surface-dark"></div>
+<div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1">
+<h3 class="text-base font-semibold text-slate-900 dark:text-white">Senior UI Designer</h3>
+<span class="text-xs font-medium px-2 py-1 rounded bg-green-500/10 text-green-600 dark:text-green-400">Current Role</span>
+</div>
+<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">TechFlow Inc.</p>
+<p class="text-slate-400 dark:text-slate-500 text-xs mt-1">Jan 2020 - Present · 3 yrs 8 mos</p>
+<p class="text-slate-600 dark:text-slate-300 text-sm mt-2 leading-relaxed">
+                                    Leading the design system initiative and managing a team of 3 junior designers. Responsible for the core product UI overhaul.
+                                </p>
+</div>
+<!-- Item 2 -->
+<div class="relative">
+<div class="absolute -left-[21px] top-1 h-3 w-3 rounded-full bg-slate-300 dark:bg-slate-600 ring-4 ring-surface-light dark:ring-surface-dark"></div>
+<div class="flex flex-col sm:flex-row sm:justify-between sm:items-baseline gap-1">
+<h3 class="text-base font-semibold text-slate-900 dark:text-white">UX Designer</h3>
+</div>
+<p class="text-slate-500 dark:text-slate-400 text-sm font-medium">CreativeMinds Agency</p>
+<p class="text-slate-400 dark:text-slate-500 text-xs mt-1">Jun 2018 - Dec 2019 · 1 yr 7 mos</p>
+</div>
+</div>
+</div>
+<!-- Job Preferences & Skills Grid (Nested) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Job Preferences -->
+<div class="bg-surface-light dark:bg-surface-dark rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 hover:border-primary/50 transition-colors group flex flex-col h-full">
+<div class="flex justify-between items-start mb-4">
+<h2 class="text-lg font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">tune</span>
+                                    Preferences
+                                </h2>
+<button class="text-sm font-medium text-primary hover:text-primary/80 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    Edit <span class="material-symbols-outlined text-sm">edit</span>
+</button>
+</div>
+<div class="space-y-4 flex-1">
+<div class="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+<div class="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-500">
+<span class="material-symbols-outlined">payments</span>
+</div>
+<div>
+<p class="text-xs text-slate-500 dark:text-slate-400">Min. Salary</p>
+<p class="font-semibold">$120,000 / yr</p>
+</div>
+</div>
+<div class="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+<div class="w-10 h-10 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-500">
+<span class="material-symbols-outlined">location_away</span>
+</div>
+<div>
+<p class="text-xs text-slate-500 dark:text-slate-400">Location</p>
+<p class="font-semibold">Remote Only</p>
+</div>
+</div>
+<div class="flex items-center gap-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/50">
+<div class="w-10 h-10 rounded-full bg-orange-500/10 flex items-center justify-center text-orange-500">
+<span class="material-symbols-outlined">work</span>
+</div>
+<div>
+<p class="text-xs text-slate-500 dark:text-slate-400">Job Type</p>
+<p class="font-semibold">Full-time</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Skills -->
+<div class="bg-surface-light dark:bg-surface-dark rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 hover:border-primary/50 transition-colors group flex flex-col h-full">
+<div class="flex justify-between items-start mb-4">
+<h2 class="text-lg font-bold flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">psychology</span>
+                                    Skills
+                                </h2>
+<button class="text-sm font-medium text-primary hover:text-primary/80 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    Edit <span class="material-symbols-outlined text-sm">edit</span>
+</button>
+</div>
+<div class="flex flex-wrap gap-2 content-start">
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Figma</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">React</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Design Systems</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Prototyping</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">User Research</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Tailwind CSS</div>
+<div class="px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">Accessibility</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column (CV Preview & Actions) -->
+<div class="lg:col-span-4 flex flex-col gap-6">
+<!-- CV Preview Card -->
+<div class="bg-surface-light dark:bg-surface-dark rounded-xl p-6 shadow-sm border border-slate-200 dark:border-slate-800 sticky top-24">
+<div class="flex justify-between items-center mb-4">
+<h2 class="text-lg font-bold">Resume</h2>
+<span class="text-xs font-medium text-green-500 bg-green-500/10 px-2 py-0.5 rounded">Uploaded</span>
+</div>
+<div class="bg-slate-100 dark:bg-[#15161c] rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 p-6 flex flex-col items-center justify-center gap-3 group cursor-pointer hover:border-primary/50 transition-colors">
+<div class="w-16 h-16 rounded-xl bg-white dark:bg-[#2a2d36] shadow-md flex items-center justify-center text-red-500 transform group-hover:scale-105 transition-transform duration-300">
+<span class="material-symbols-outlined text-4xl">picture_as_pdf</span>
+</div>
+<div class="text-center">
+<p class="text-sm font-semibold text-slate-900 dark:text-white truncate max-w-[200px]">alex_johnson_resume_v4.pdf</p>
+<p class="text-xs text-slate-500 dark:text-slate-400">2.4 MB • Uploaded just now</p>
+</div>
+</div>
+<div class="mt-4 flex gap-3">
+<button class="flex-1 flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-bold transition-colors">
+<span class="material-symbols-outlined text-lg">visibility</span>
+                                Preview
+                            </button>
+<button class="flex-1 flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-bold transition-colors">
+<span class="material-symbols-outlined text-lg">file_upload</span>
+                                Replace
+                            </button>
+</div>
+</div>
+<!-- AI Tip Card -->
+<div class="hidden lg:block bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-xl p-5 border border-primary/10">
+<div class="flex gap-3">
+<span class="material-symbols-outlined text-primary">auto_awesome</span>
+<div>
+<p class="text-sm font-bold text-slate-900 dark:text-white mb-1">AI Insight</p>
+<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                                    Your profile strength is <strong class="text-primary">Excellent</strong>. Designers with your skill set are currently in high demand for remote roles.
+                                </p>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer Navigation -->
+<div class="border-t border-slate-200 dark:border-slate-800 pt-6 mt-4 flex flex-col-reverse sm:flex-row justify-between items-center gap-4">
+<button class="w-full sm:w-auto px-6 h-12 rounded-xl text-slate-600 dark:text-slate-400 font-bold hover:text-slate-900 dark:hover:text-white transition-colors">
+                    Back to Preferences
+                </button>
+<div class="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+<button class="w-full sm:w-auto px-8 h-12 bg-primary hover:bg-primary/90 text-white rounded-xl font-bold shadow-lg shadow-primary/25 transition-all transform active:scale-95 flex items-center justify-center gap-2">
+                        Complete Setup
+                        <span class="material-symbols-outlined">check_circle</span>
+</button>
+</div>
+</div>
+</div>
+</main>
+</body></html>

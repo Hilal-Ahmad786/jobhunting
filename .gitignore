@@ -7,3 +7,8 @@ __pycache__/
 *.pyc
 data/logs/
 data/backups/
+data/application_tracker.json
+data/application_tracker.tmp
+
+data/preferences.json
+data/preferences.tmp

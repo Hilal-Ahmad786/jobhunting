@@ -312,6 +312,87 @@ class ScraperManager:
             max_jobs_per_session=20, rate_limit_requests_per_minute=10
         ))
 
+        # === TIER 1 - MAJOR PLATFORMS ===
+        self.register_scraper(ScraperConfig(
+            name="ZipRecruiter", class_name="ZipRecruiterScraper", priority=20,
+            max_jobs_per_session=50, rate_limit_requests_per_minute=20
+        ))
+        self.register_scraper(ScraperConfig(
+            name="CareerBuilder", class_name="CareerBuilderScraper", priority=21,
+            max_jobs_per_session=40, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="SimplyHired", class_name="SimplyHiredScraper", priority=22,
+            max_jobs_per_session=45, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="Toptal", class_name="ToptalScraper", priority=23,
+            max_jobs_per_session=25, rate_limit_requests_per_minute=10
+        ))
+        self.register_scraper(ScraperConfig(
+            name="Guru", class_name="GuruScraper", priority=24,
+            max_jobs_per_session=30, rate_limit_requests_per_minute=12
+        ))
+
+        # === TIER 2 - REGIONAL PLATFORMS ===
+        # India
+        self.register_scraper(ScraperConfig(
+            name="Naukri", class_name="NaukriScraper", priority=25,
+            max_jobs_per_session=50, rate_limit_requests_per_minute=15
+        ))
+        # Middle East
+        self.register_scraper(ScraperConfig(
+            name="Bayt", class_name="BaytScraper", priority=26,
+            max_jobs_per_session=40, rate_limit_requests_per_minute=15
+        ))
+        # Southeast Asia
+        self.register_scraper(ScraperConfig(
+            name="JobStreet", class_name="JobStreetScraper", priority=27,
+            max_jobs_per_session=40, rate_limit_requests_per_minute=15
+        ))
+        # Canada
+        self.register_scraper(ScraperConfig(
+            name="Workopolis", class_name="WorkopolisScraper", priority=28,
+            max_jobs_per_session=40, rate_limit_requests_per_minute=15
+        ))
+        # Global Aggregators
+        self.register_scraper(ScraperConfig(
+            name="Jooble", class_name="JoobleScraper", priority=29,
+            max_jobs_per_session=50, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="Adzuna", class_name="AdzunaScraper", priority=30,
+            max_jobs_per_session=50, rate_limit_requests_per_minute=15
+        ))
+
+        # === TIER 3 - SPECIALIZED PLATFORMS ===
+        self.register_scraper(ScraperConfig(
+            name="StackOverflowJobs", class_name="StackOverflowJobsScraper", priority=31,
+            max_jobs_per_session=30, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="HackerNewsJobs", class_name="HackerNewsJobsScraper", priority=32,
+            max_jobs_per_session=25, rate_limit_requests_per_minute=20
+        ))
+        self.register_scraper(ScraperConfig(
+            name="Web3Jobs", class_name="Web3JobsScraper", priority=33,
+            max_jobs_per_session=30, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="FlexJobs", class_name="FlexJobsScraper", priority=34,
+            max_jobs_per_session=35, rate_limit_requests_per_minute=15
+        ))
+        self.register_scraper(ScraperConfig(
+            name="ArcDev", class_name="ArcDevScraper", priority=35,
+            max_jobs_per_session=35, rate_limit_requests_per_minute=15
+        ))
+        # API-based sources (no HTML scraping)
+        for _prio, _name in enumerate(["Remotive", "Arbeitnow", "Jobicy", "Himalayas", "WorkingNomads"], start=36):
+            self.register_scraper(ScraperConfig(
+                name=_name, class_name=f"{_name}Scraper", priority=_prio,
+                max_jobs_per_session=50, rate_limit_requests_per_minute=30
+            ))
+
     def get_scrapers_for_search(self, search_query: SearchQuery, user_profile: Optional[UserProfile] = None) -> List[str]:
         """Intelligently select scrapers based on search criteria."""
         selected_scrapers: List[str] = []
@@ -325,11 +406,11 @@ class ScraperManager:
         if search_query.job_types:
             for job_type in search_query.job_types:
                 if job_type == JobType.FREELANCE:
-                    for s in ["Upwork", "Freelancer", "Fiverr"]:
+                    for s in ["Upwork", "Freelancer", "Fiverr", "Toptal", "Guru"]:
                         if s in self.scraper_configs and self.scraper_configs[s].enabled:
                             selected_scrapers.append(s)
                 elif job_type == JobType.IT_PROGRAMMING:
-                    for s in ["Dice", "AngelList", "RemoteOK"]:
+                    for s in ["Dice", "AngelList", "RemoteOK", "StackOverflowJobs", "HackerNewsJobs", "Web3Jobs"]:
                         if s in self.scraper_configs and self.scraper_configs[s].enabled:
                             selected_scrapers.append(s)
                 elif job_type == JobType.CIVIL_ENGINEERING:
@@ -346,17 +427,33 @@ class ScraperManager:
                         if s in self.scraper_configs and self.scraper_configs[s].enabled:
                             selected_scrapers.append(s)
                 elif any(u in loc for u in ['london', 'manchester', 'uk', 'united kingdom']):
-                    for s in ["Reed", "Totaljobs"]:
+                    for s in ["Reed", "Totaljobs", "Adzuna"]:
                         if s in self.scraper_configs and self.scraper_configs[s].enabled:
                             selected_scrapers.append(s)
                 elif any(g in loc for g in ['berlin', 'munich', 'germany', 'deutschland']):
-                    for s in ["StepStone", "Xing"]:
+                    for s in ["StepStone", "Xing", "Adzuna"]:
+                        if s in self.scraper_configs and self.scraper_configs[s].enabled:
+                            selected_scrapers.append(s)
+                elif any(i in loc for i in ['india', 'bangalore', 'mumbai', 'delhi', 'hyderabad']):
+                    for s in ["Naukri"]:
+                        if s in self.scraper_configs and self.scraper_configs[s].enabled:
+                            selected_scrapers.append(s)
+                elif any(m in loc for m in ['uae', 'dubai', 'saudi', 'qatar', 'middle east']):
+                    for s in ["Bayt"]:
+                        if s in self.scraper_configs and self.scraper_configs[s].enabled:
+                            selected_scrapers.append(s)
+                elif any(se in loc for se in ['singapore', 'malaysia', 'philippines', 'indonesia']):
+                    for s in ["JobStreet"]:
+                        if s in self.scraper_configs and self.scraper_configs[s].enabled:
+                            selected_scrapers.append(s)
+                elif any(c in loc for c in ['canada', 'toronto', 'vancouver', 'montreal']):
+                    for s in ["Workopolis"]:
                         if s in self.scraper_configs and self.scraper_configs[s].enabled:
                             selected_scrapers.append(s)
 
         # Add remote platforms if remote preference
         if search_query.remote_only or (user_profile and getattr(user_profile, "remote_preference", None) == 'remote'):
-            for s in ["RemoteOK", "WeWorkRemotely"]:
+            for s in ["RemoteOK", "WeWorkRemotely", "FlexJobs", "ArcDev"]:
                 if s in self.scraper_configs and self.scraper_configs[s].enabled:
                     selected_scrapers.append(s)
 
@@ -537,6 +634,10 @@ class ScraperManager:
             
             with scraper:
                 jobs = scraper.scrape_jobs(keywords, location, limit)
+                from core.utils.job_filters import is_sample
+                jobs = [job for job in jobs if not is_sample(job)]
+                if scraper.stats.get('errors') and self.current_session:
+                    self.current_session.errors.extend(f"{scraper_name}: {error}" for error in scraper.stats['errors'])
             
             duration = time.time() - start_time
             perf = self.stats['scraper_performance'][scraper_name]
@@ -582,15 +683,11 @@ class ScraperManager:
 
             # === REMOTE PLATFORMS ===
             elif scraper_name == "RemoteOK":
-                return _try_load(
-                    ["core.scrapers.remote_ok_scraper", "core.scrapers.remoteok_scraper"],
-                    ["RemoteOKScraper"]
-                )
+                return _try_load(["core.scrapers.api_sources"], ["RemoteOKAPIScraper"])
             elif scraper_name == "WeWorkRemotely":
-                return _try_load(
-                    ["core.scrapers.weworkremotely_scraper", "core.scrapers.WeWorkRemotely_scraper"],
-                    ["WeWorkRemotelyScraper"]
-                )
+                return _try_load(["core.scrapers.api_sources"], ["WeWorkRemotelyRSSScraper"])
+            elif scraper_name in ("Remotive", "Arbeitnow", "Jobicy", "Himalayas", "WorkingNomads"):
+                return _try_load(["core.scrapers.api_sources"], [f"{scraper_name}Scraper"])
 
             # === FREELANCE ===
             elif scraper_name == "Upwork":
@@ -630,7 +727,7 @@ class ScraperManager:
                 )
             elif scraper_name == "Monster":
                 return _try_load(
-                    ["core.scrapers.dice_monster_scrapers", "core.scrapers.Monster_scraper"],
+                    ["core.scrapers.monster_scraper", "core.scrapers.Monster_scraper"],
                     ["MonsterScraper"]
                 )
 
@@ -676,6 +773,86 @@ class ScraperManager:
                 return _try_load(
                     ["core.scrapers.civil_engineering_scrapers", "core.scrapers.Engineering_scraper"],
                     ["EngineersAustraliaScraper"]
+                )
+
+            # === TIER 1 - MAJOR PLATFORMS ===
+            elif scraper_name == "ZipRecruiter":
+                return _try_load(
+                    ["core.scrapers.ziprecruiter_scraper"],
+                    ["ZipRecruiterScraper"]
+                )
+            elif scraper_name == "CareerBuilder":
+                return _try_load(
+                    ["core.scrapers.careerbuilder_scraper"],
+                    ["CareerBuilderScraper"]
+                )
+            elif scraper_name == "SimplyHired":
+                return _try_load(
+                    ["core.scrapers.simplyhired_scraper"],
+                    ["SimplyHiredScraper"]
+                )
+            elif scraper_name == "Toptal":
+                return _try_load(
+                    ["core.scrapers.toptal_scraper"],
+                    ["ToptalScraper"]
+                )
+            elif scraper_name == "Guru":
+                return _try_load(
+                    ["core.scrapers.guru_scraper"],
+                    ["GuruScraper"]
+                )
+
+            # === TIER 2 - REGIONAL PLATFORMS ===
+            elif scraper_name == "Naukri":
+                return _try_load(
+                    ["core.scrapers.naukri_scraper"],
+                    ["NaukriScraper"]
+                )
+            elif scraper_name == "Bayt":
+                return _try_load(
+                    ["core.scrapers.bayt_scraper"],
+                    ["BaytScraper"]
+                )
+            elif scraper_name == "JobStreet":
+                return _try_load(
+                    ["core.scrapers.jobstreet_scraper"],
+                    ["JobStreetScraper"]
+                )
+            elif scraper_name == "Workopolis":
+                return _try_load(
+                    ["core.scrapers.workopolis_scraper"],
+                    ["WorkopolisScraper"]
+                )
+            elif scraper_name == "Jooble":
+                return _try_load(["core.scrapers.api_sources"], ["JoobleAPIScraper"])
+            elif scraper_name == "Adzuna":
+                return _try_load(["core.scrapers.api_sources"], ["AdzunaAPIScraper"])
+
+            # === TIER 3 - SPECIALIZED PLATFORMS ===
+            elif scraper_name == "StackOverflowJobs":
+                return _try_load(
+                    ["core.scrapers.stackoverflow_jobs_scraper"],
+                    ["StackOverflowJobsScraper"]
+                )
+            elif scraper_name == "HackerNewsJobs":
+                return _try_load(
+                    ["core.scrapers.hackernews_jobs_scraper"],
+                    ["HackerNewsJobsScraper"]
+                )
+            elif scraper_name == "Web3Jobs":
+                return _try_load(
+                    ["core.scrapers.web3_jobs_scraper"],
+                    ["Web3JobsScraper"]
+                )
+            elif scraper_name == "FlexJobs":
+                return _try_load(
+                    ["core.scrapers.flexjobs_scraper"],
+                    ["FlexJobsScraper"]
+                )
+            elif scraper_name == "ArcDev":
+                return _try_load(
+                    ["core.scrapers.arc_dev_scraper"],
+                    ["ArcDevScraper"]
                 )
 
             else:

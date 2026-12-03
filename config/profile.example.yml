@@ -1,0 +1,137 @@
+# Job Hunter Bot — Candidate Profile
+# Copy this file to config/profile.yml and fill in your details.
+# This is the single source of truth for your personal data.
+#
+# USAGE: python main.py will load config/profile.yml automatically.
+
+candidate:
+  full_name: "Your Full Name"
+  email: "your@email.com"
+  phone: "+1-555-0123"
+  location: "City, Country"
+  linkedin: "linkedin.com/in/yourprofile"
+  portfolio_url: "https://yourportfolio.com"
+  github: "github.com/yourusername"
+
+# Target roles — what you're optimizing for
+target_roles:
+  primary:
+    - "Senior Software Engineer"
+    - "Full Stack Developer"
+  # Job types: it, civil, freelance, marketing, other
+  job_types:
+    - "it"
+    - "freelance"
+  # Archetypes help the evaluation engine score fit
+  archetypes:
+    - name: "Software Engineer"
+      level: "Senior"
+      fit: "primary"       # primary = dream role, secondary = good fit, adjacent = stretch
+    - name: "Freelance IT"
+      level: "Mid-Senior"
+      fit: "secondary"
+    - name: "Civil Engineer"
+      level: "Senior"
+      fit: "adjacent"
+
+narrative:
+  # Your professional headline (1 line, used in CV summary)
+  headline: "Full-stack developer with 5+ years building scalable web applications"
+  # Your unique value proposition
+  exit_story: "Freelanced for 3 years, now targeting full-time senior roles at product companies."
+  # Your top superpowers (what you do better than others)
+  superpowers:
+    - "Full-stack ownership from DB to deployment"
+    - "Civil engineering + software — rare hybrid skill set"
+    - "Fast prototyping (idea to working demo in days)"
+  # Proof points — projects with measurable impact
+  proof_points:
+    - name: "Project Alpha"
+      url: "https://yourportfolio.com/project-alpha"
+      hero_metric: "Reduced load time from 4s to 800ms"
+    - name: "Open Source Library"
+      url: "https://github.com/you/lib"
+      hero_metric: "500+ GitHub stars"
+
+compensation:
+  target_range: "$80K-120K"
+  currency: "USD"
+  minimum: "$65K"
+  location_flexibility: "Remote preferred, open to hybrid"
+
+location:
+  country: "United States"
+  city: "Your City"
+  timezone: "EST"
+  visa_status: "No sponsorship needed"  # or "Open to sponsorship"
+  remote_preferred: true
+
+# API keys (can also be set in .env file — .env takes priority)
+api_keys:
+  openai: ""   # OpenAI API key for CV optimization
+  # anthropic: ""  # Optional: Anthropic key for Claude-based features
+
+# Search configuration
+search:
+  # Keywords for each job type
+  keywords_it:
+    - "python developer"
+    - "full stack engineer"
+    - "software engineer"
+  keywords_civil:
+    - "structural engineer"
+    - "civil engineer"
+    - "project engineer"
+  keywords_freelance:
+    - "web development"
+    - "python automation"
+    - "backend developer"
+
+  # Platforms to scrape (set enabled: false to skip)
+  platforms:
+    greenhouse: true
+    lever: true
+    ashby: true
+    remoteok: true
+    we_work_remotely: true
+    linkedin: true
+    indeed: true
+    upwork: true
+    freelancer: true
+
+  # ATS title filters (career-ops style)
+  title_filter:
+    positive:
+      - "engineer"
+      - "developer"
+      - "architect"
+      - "freelance"
+      - "civil"
+      - "structural"
+    negative:
+      - "junior"
+      - "intern"
+      - "php"
+      - "ruby"
+      - "cobol"
+    seniority_boost:
+      - "senior"
+      - "staff"
+      - "lead"
+      - "principal"
+
+# Scoring thresholds
+scoring:
+  min_score_to_apply: 3.5    # Don't apply below this (1-5 scale)
+  min_score_for_cv_gen: 4.0  # Only generate tailored CV above this
+  auto_skip_below: 2.5       # Automatically mark SKIP below this
+
+# Notification preferences
+notifications:
+  email: true
+  desktop: true
+  # Keywords that trigger high-priority notification
+  priority_keywords:
+    - "senior"
+    - "remote"
+    - "founding engineer"

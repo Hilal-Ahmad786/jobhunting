@@ -1,0 +1,312 @@
+# Job Hunter Bot - Modular Project Structure
+
+## 📁 Project Organization
+
+```
+job_hunter_bot/
+│
+├── main.py                    # Application entry point
+├── requirements.txt           # Python dependencies
+├── README.md                 # Project documentation
+├── config.ini               # Configuration file
+│
+├── core/                     # Core business logic
+│   ├── __init__.py
+│   ├── scrapers/            # Web scraping modules
+│   │   ├── __init__.py
+│   │   ├── base_scraper.py  # Base scraper class
+│   │   ├── linkedin_scraper.py
+│   │   ├── indeed_scraper.py
+│   │   ├── upwork_scraper.py
+│   │   ├── social_media_scraper.py
+│   │   └── local_sites_scraper.py
+│   │
+│   ├── ai/                  # AI-related functionality
+│   │   ├── __init__.py
+│   │   ├── cv_optimizer.py  # CV optimization logic
+│   │   ├── proposal_generator.py
+│   │   └── interview_prep.py
+│   │
+│   ├── database/           # Database operations
+│   │   ├── __init__.py
+│   │   ├── models.py       # Data models
+│   │   ├── database_manager.py
+│   │   └── migrations/     # Database schema updates
+│   │
+│   └── utils/              # Utility functions
+│       ├── __init__.py
+│       ├── currency_converter.py
+│       ├── email_sender.py
+│       ├── pdf_generator.py
+│       └── validators.py
+│
+├── gui/                     # User interface
+│   ├── __init__.py
+│   ├── main_window.py       # Main application window
+│   ├── dialogs/            # Dialog windows
+│   │   ├── __init__.py
+│   │   ├── settings_dialog.py
+│   │   ├── cv_optimizer_dialog.py
+│   │   ├── application_dialog.py
+│   │   └── batch_apply_dialog.py
+│   │
+│   ├── widgets/            # Custom widgets
+│   │   ├── __init__.py
+│   │   ├── job_table.py
+│   │   ├── search_widget.py
+│   │   ├── analytics_widget.py
+│   │   └── filter_widget.py
+│   │
+│   └── resources/          # UI resources
+│       ├── icons/
+│       ├── styles.qss      # Stylesheets
+│       └── ui_files/       # Qt Designer files
+│
+├── tests/                  # Test files
+│   ├── __init__.py
+│   ├── test_scrapers.py
+│   ├── test_cv_optimizer.py
+│   ├── test_database.py
+│   └── test_gui.py
+│
+├── data/                   # Data files
+│   ├── job_hunter.db      # SQLite database
+│   ├── cv_templates/      # CV templates
+│   ├── logs/             # Application logs
+│   └── exports/          # Exported data
+│
+└── docs/                  # Documentation
+    ├── installation.md
+    ├── user_guide.md
+    ├── api_reference.md
+    └── development.md
+```
+
+## 📋 Key Files Breakdown
+
+### 1. **main.py** - Application Entry Point
+```python
+#!/usr/bin/env python3
+"""
+Job Hunter Bot - Main Application
+"""
+import sys
+import os
+from PyQt6.QtWidgets import QApplication
+from gui.main_window import MainWindow
+from core.utils.logger import setup_logging
+
+def main():
+    # Setup logging
+    setup_logging()
+    
+    # Create application
+    app = QApplication(sys.argv)
+    app.setApplicationName("Job Hunter Bot")
+    
+    # Create and show main window
+    window = MainWindow()
+    window.show()
+    
+    sys.exit(app.exec())
+
+if __name__ == "__main__":
+    main()
+```
+
+### 2. **core/scrapers/base_scraper.py** - Base Scraper Class
+```python
+from abc import ABC, abstractmethod
+from typing import List
+from core.database.models import Job
+
+class BaseScraper(ABC):
+    """Abstract base class for all scrapers"""
+    
+    def __init__(self, config: dict):
+        self.config = config
+        self.setup()
+    
+    @abstractmethod
+    def setup(self):
+        """Setup scraper (webdriver, session, etc.)"""
+        pass
+    
+    @abstractmethod
+    def scrape_jobs(self, keywords: str, location: str = "") -> List[Job]:
+        """Scrape jobs from the platform"""
+        pass
+    
+    @abstractmethod
+    def close(self):
+        """Cleanup resources"""
+        pass
+```
+
+### 3. **core/database/models.py** - Data Models
+```python
+from dataclasses import dataclass
+from typing import Optional
+from datetime import datetime
+
+@dataclass
+class Job:
+    title: str
+    company: str
+    location: str
+    salary: str
+    description: str
+    url: str
+    source: str
+    job_type: str  # 'civil', 'it', 'freelance'
+    remote: bool
+    posted_date: str
+    id: Optional[int] = None
+    scraped_date: Optional[datetime] = None
+
+@dataclass
+class Application:
+    job_id: int
+    cv_version: str
+    cover_letter: str
+    applied_date: str
+    status: str = "Applied"
+    response_date: Optional[str] = None
+    id: Optional[int] = None
+
+@dataclass
+class UserProfile:
+    name: str
+    email: str
+    skills: List[str]
+    experience_years: int
+    cv_content: str
+    preferences: dict
+```
+
+### 4. **gui/main_window.py** - Main GUI Window
+```python
+from PyQt6.QtWidgets import QMainWindow, QTabWidget
+from gui.widgets.job_table import JobTableWidget
+from gui.widgets.search_widget import SearchWidget
+from gui.widgets.analytics_widget import AnalyticsWidget
+from core.scrapers import ScraperManager
+from core.database.database_manager import DatabaseManager
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.db_manager = DatabaseManager()
+        self.scraper_manager = ScraperManager()
+        
+        self.setup_ui()
+        self.setup_connections()
+    
+    def setup_ui(self):
+        # Create main interface components
+        pass
+    
+    def setup_connections(self):
+        # Connect signals and slots
+        pass
+```
+
+### 5. **requirements.txt** - Dependencies
+```
+PyQt6==6.6.1
+selenium==4.15.2
+beautifulsoup4==4.12.2
+requests==2.31.0
+openai==1.3.8
+pandas==2.1.4
+sqlite3
+python-dateutil==2.8.2
+configparser==6.0.0
+pytest==7.4.3
+```
+
+## 🔧 Benefits of Modular Structure
+
+### **Maintainability**
+- Each module has a single responsibility
+- Easy to find and fix bugs
+- Clear separation of concerns
+
+### **Scalability**
+- Easy to add new scrapers by extending BaseScraper
+- New GUI components can be added independently
+- Database schema can evolve with migrations
+
+### **Testing**
+- Each module can be tested independently
+- Mock objects for isolated testing
+- Comprehensive test coverage
+
+### **Collaboration**
+- Multiple developers can work on different modules
+- Clear interfaces between components
+- Git conflicts reduced
+
+### **Configuration**
+- Centralized configuration management
+- Environment-specific settings
+- Easy deployment across different setups
+
+## 🚀 Development Workflow
+
+### **Phase 1: Core Infrastructure**
+1. Setup project structure
+2. Create base classes and models
+3. Implement database layer
+4. Basic configuration system
+
+### **Phase 2: Scraping Engine**
+1. Implement BaseScraper
+2. Create individual scrapers (LinkedIn, Indeed, etc.)
+3. Add scraper manager for coordinating multiple sources
+4. Implement rate limiting and error handling
+
+### **Phase 3: AI Integration**
+1. CV optimizer module
+2. Proposal generator for freelance projects
+3. Interview preparation assistant
+4. Market analysis AI
+
+### **Phase 4: GUI Development**
+1. Main window structure
+2. Job listing tables with filtering
+3. Settings and configuration dialogs
+4. Analytics dashboard
+
+### **Phase 5: Advanced Features**
+1. Batch application system
+2. Email notifications
+3. Export/import functionality
+4. Performance optimization
+
+## 📊 Module Interaction Flow
+
+```
+main.py
+    ↓
+MainWindow (GUI)
+    ↓
+ScraperManager (coordinates all scrapers)
+    ↓
+Individual Scrapers (LinkedIn, Indeed, etc.)
+    ↓
+DatabaseManager (stores job data)
+    ↓
+CVOptimizer (AI processing)
+    ↓
+ApplicationManager (tracks applications)
+```
+
+This modular approach makes the project:
+- **Professional** - Industry-standard structure
+- **Maintainable** - Easy to update and fix
+- **Extensible** - Simple to add new features
+- **Testable** - Each component can be tested independently
+- **Collaborative** - Multiple developers can contribute
+
+Would you like me to start implementing any specific module first?

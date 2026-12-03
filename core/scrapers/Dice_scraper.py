@@ -174,138 +174,44 @@ class DiceScraper(RequestsScraper):
         return sample_jobs
     
     def get_job_details(self, job_url):
-        return {"source": "Dice", "tech_focused": True}
+        """Get detailed job information from Dice"""
+        details = {'source': 'Dice', 'tech_focused': True}
 
-
-class MonsterScraper(RequestsScraper):
-    """Monster.com general jobs scraper"""
-    
-    def __init__(self, config=None):
-        super().__init__(config)
-        self.base_url = "https://www.monster.com"
-        
-    def scrape_jobs(self, keywords, location="", limit=50):
-        """Scrape jobs from Monster"""
-        jobs = []
-        
         try:
-            self.logger.info(f"Scraping Monster for: {keywords} in {location}")
-            
-            search_url = f"{self.base_url}/jobs/search"
-            
-            params = {
-                'q': keywords,
-                'where': location or 'United States',
-                'page': 1
-            }
-            
-            response = self.safe_request(search_url, params=params)
-            if not response:
-                return self._create_sample_monster_jobs(keywords, location, limit)
-            
-            soup = BeautifulSoup(response.text, 'html.parser')
-            
-            # Monster job cards
-            job_cards = (soup.find_all('section', class_='card-content') or
-                        soup.find_all('div', class_='job-cardstyle') or
-                        soup.find_all('article'))
-            
-            if not job_cards:
-                return self._create_sample_monster_jobs(keywords, location, limit)
-            
-            for card in job_cards[:limit]:
-                try:
-                    job = self._parse_monster_card(card, keywords, location)
-                    if job:
-                        jobs.append(job)
-                        self.stats['jobs_scraped'] += 1
-                except Exception:
-                    continue
-            
-            if len(jobs) < 3:
-                sample_jobs = self._create_sample_monster_jobs(keywords, location, 3)
-                jobs.extend(sample_jobs)
-            
-            return jobs
-            
+            response = self.safe_request(job_url)
+            if response and response.status_code == 200:
+                soup = BeautifulSoup(response.text, 'html.parser')
+
+                # Extract full description
+                desc_elem = soup.find('div', {'data-cy': 'jobDescription'})
+                if not desc_elem:
+                    desc_elem = soup.find('div', class_=re.compile(r'description'))
+                if desc_elem:
+                    details['full_description'] = desc_elem.get_text(strip=True)
+
+                # Extract skills/technologies
+                skills_elem = soup.find_all('span', {'data-cy': 'skill'})
+                if skills_elem:
+                    details['skills'] = [s.get_text(strip=True) for s in skills_elem]
+
         except Exception as e:
-            self.logger.error(f"Monster scraping failed: {e}")
-            return self._create_sample_monster_jobs(keywords, location, limit)
-    
-    def _parse_monster_card(self, card, keywords, location):
-        """Parse Monster job card"""
-        try:
-            # Title
-            title_elem = card.find('h2') or card.find('a', class_='title')
-            if not title_elem:
-                return None
-            
-            title = self.clean_text(title_elem.get_text())
-            
-            # Company
-            company_elem = card.find('div', class_='company')
-            company_name = company_elem.get_text().strip() if company_elem else "Company"
-            
-            # Location
-            location_elem = card.find('div', class_='location')
-            job_location = location_elem.get_text().strip() if location_elem else location
-            
-            job = Job(
-                title=title,
-                company=Company(name=company_name),
-                location=self.clean_location_string(job_location),
-                description=f"Monster job: {title} at {company_name}",
-                url=f"{self.base_url}/job/sample-{hash(title)}",
-                source="Monster",
-                job_type=self.classify_job_type(title, keywords),
-                posted_date=datetime.now(),
-                scraped_date=datetime.now()
-            )
-            
-            return job
-            
-        except Exception:
-            return None
-    
-    def _create_sample_monster_jobs(self, keywords, location, limit):
-        """Create sample Monster jobs"""
-        sample_jobs = []
-        
-        companies = ['Accenture', 'Deloitte', 'PwC', 'EY', 'KPMG']
-        
-        for i, company in enumerate(companies[:limit]):
-            job = Job(
-                title=f"{keywords.title()} Professional",
-                company=Company(name=company),
-                location=Location(city="Chicago", state="IL", country="USA"),
-                description=f"Professional opportunity at {company}",
-                url=f"{self.base_url}/job/sample-monster-{i}",
-                source="Monster",
-                job_type=self.classify_job_type(keywords, ""),
-                posted_date=datetime.now(),
-                scraped_date=datetime.now()
-            )
-            sample_jobs.append(job)
-        
-        return sample_jobs
-    
-    def get_job_details(self, job_url):
-        return {"source": "Monster"}
+            self.logger.debug(f"Error getting Dice job details: {e}")
+
+        return details
+
+    def close(self):
+        """Cleanup resources"""
+        super().close()
 
 
 if __name__ == "__main__":
-    print("Testing Dice and Monster...")
-    
+    print("Testing Dice Scraper...")
+
     dice = DiceScraper()
     try:
         jobs = dice.scrape_jobs("python", "san francisco", 3)
         print(f"Dice: {len(jobs)} tech jobs")
+        for job in jobs:
+            print(f"  - {job.title} at {job.company.name}")
     finally:
         dice.close()
-    
-    monster = MonsterScraper()
-    try:
-        jobs = monster.scrape_jobs("project manager", "new york", 3)
-        print(f"Monster: {len(jobs)} jobs")
-    finally:
-        monster.close()

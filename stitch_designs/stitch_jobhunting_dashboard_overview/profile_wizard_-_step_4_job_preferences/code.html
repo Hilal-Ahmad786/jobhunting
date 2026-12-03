@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Profile Wizard - Step 4 Job Preferences</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Theme Configuration -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#6467f2",
+                        "primary-hover": "#5053d9",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "card-dark": "#1a1b2e",
+                        "input-dark": "#24263a",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: {"DEFAULT": "0.5rem", "lg": "0.75rem", "xl": "1rem", "2xl": "1.5rem", "full": "9999px"},
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for clean UI */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b3c54; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #5053d9; 
+        }
+        
+        .chip-checkbox:checked + div {
+            background-color: #6467f2;
+            color: white;
+            border-color: #6467f2;
+        }
+        .chip-checkbox:checked + div span.check-icon {
+            display: block;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display flex items-center justify-center min-h-screen p-4 overflow-x-hidden">
+<!-- Modal Container -->
+<div class="relative w-full max-w-[700px] flex flex-col bg-white dark:bg-card-dark rounded-xl shadow-2xl overflow-hidden border border-gray-200 dark:border-gray-800/50">
+<!-- Header & Progress -->
+<div class="px-8 pt-8 pb-2">
+<!-- Step Indicator -->
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2">
+<span class="flex items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-xs font-bold">4</span>
+<span class="text-xs font-semibold uppercase tracking-wider text-primary">Job Preferences</span>
+</div>
+<span class="text-xs font-medium text-gray-500 dark:text-gray-400">Step 4 of 6</span>
+</div>
+<!-- Progress Bar -->
+<div class="h-1.5 w-full bg-gray-200 dark:bg-[#2c2e44] rounded-full mb-6 overflow-hidden">
+<div class="h-full bg-primary rounded-full transition-all duration-500 ease-out" style="width: 66%;"></div>
+</div>
+<!-- Title Section -->
+<div class="mb-2">
+<h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-1">Ideally, what are you looking for?</h1>
+<p class="text-sm text-gray-500 dark:text-[#9d9db9]">Help our AI filter opportunities that match your lifestyle and career goals.</p>
+</div>
+</div>
+<!-- Scrollable Content Area -->
+<div class="px-8 py-4 flex-1 overflow-y-auto max-h-[60vh]">
+<form class="flex flex-col gap-8">
+<!-- Section 1: Industry / Job Function -->
+<div class="flex flex-col gap-3">
+<h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Industry / Job Function</h2>
+<div class="flex flex-wrap gap-2">
+<!-- Chip 1 (Selected) -->
+<label class="cursor-pointer group">
+<input checked="" class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Software Engineering</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+<!-- Chip 2 -->
+<label class="cursor-pointer group">
+<input class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Product Management</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+<!-- Chip 3 (Selected) -->
+<label class="cursor-pointer group">
+<input checked="" class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Design</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+<!-- Chip 4 -->
+<label class="cursor-pointer group">
+<input class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Data Science</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+<!-- Chip 5 -->
+<label class="cursor-pointer group">
+<input class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Marketing</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+<!-- Chip 6 -->
+<label class="cursor-pointer group">
+<input class="chip-checkbox hidden" type="checkbox"/>
+<div class="flex items-center gap-2 px-4 py-2 rounded-full border border-transparent bg-gray-100 dark:bg-input-dark text-gray-600 dark:text-gray-300 transition-all hover:bg-gray-200 dark:hover:bg-[#2f324b]">
+<span class="text-sm font-medium">Sales</span>
+<span class="material-symbols-outlined text-[18px] check-icon hidden">check</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Section 2: Split Row (Employment & Environment) -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+<!-- Employment Type -->
+<div class="flex flex-col gap-3">
+<h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Employment Type</h2>
+<div class="flex flex-col gap-2">
+<label class="flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-[#3b3c54] bg-transparent hover:bg-gray-50 dark:hover:bg-[#24263a] cursor-pointer transition-colors">
+<input checked="" class="w-5 h-5 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary dark:bg-[#1a1b2e]" type="checkbox"/>
+<span class="text-sm font-medium text-gray-700 dark:text-gray-200">Full-time</span>
+</label>
+<label class="flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-[#3b3c54] bg-transparent hover:bg-gray-50 dark:hover:bg-[#24263a] cursor-pointer transition-colors">
+<input class="w-5 h-5 rounded border-gray-300 dark:border-gray-600 text-primary focus:ring-primary dark:bg-[#1a1b2e]" type="checkbox"/>
+<span class="text-sm font-medium text-gray-700 dark:text-gray-200">Contract / Freelance</span>
+</label>
+</div>
+</div>
+<!-- Work Environment -->
+<div class="flex flex-col gap-3">
+<h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Work Environment</h2>
+<div class="bg-gray-100 dark:bg-input-dark p-1.5 rounded-xl flex gap-1">
+<button class="flex-1 py-2 px-3 rounded-lg bg-white dark:bg-[#3b3c54] text-gray-900 dark:text-white shadow-sm text-sm font-medium transition-all" type="button">
+                                Remote
+                            </button>
+<button class="flex-1 py-2 px-3 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-[#2f324b] text-sm font-medium transition-all" type="button">
+                                Hybrid
+                            </button>
+<button class="flex-1 py-2 px-3 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-[#2f324b] text-sm font-medium transition-all" type="button">
+                                On-site
+                            </button>
+</div>
+<div class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+<span class="material-symbols-outlined align-middle text-[16px] mr-1">info</span>
+                            Remote-first companies prioritized.
+                        </div>
+</div>
+</div>
+<!-- Section 3: Salary -->
+<div class="flex flex-col gap-3">
+<h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Salary Expectations (Annual)</h2>
+<div class="flex gap-4">
+<div class="w-32">
+<div class="relative">
+<select class="w-full pl-4 pr-8 py-3 bg-gray-50 dark:bg-input-dark border border-gray-200 dark:border-transparent rounded-xl text-gray-900 dark:text-white text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none appearance-none font-medium">
+<option>USD</option>
+<option>EUR</option>
+<option>GBP</option>
+<option>CAD</option>
+</select>
+<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-gray-500">
+<span class="material-symbols-outlined text-sm">expand_more</span>
+</div>
+</div>
+</div>
+<div class="flex-1 flex gap-4 items-center">
+<div class="relative flex-1">
+<span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+<input class="w-full pl-8 pr-4 py-3 bg-gray-50 dark:bg-input-dark border border-gray-200 dark:border-transparent rounded-xl text-gray-900 dark:text-white text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500" placeholder="Min" type="number" value="80000"/>
+</div>
+<span class="text-gray-400 font-medium">-</span>
+<div class="relative flex-1">
+<span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
+<input class="w-full pl-8 pr-4 py-3 bg-gray-50 dark:bg-input-dark border border-gray-200 dark:border-transparent rounded-xl text-gray-900 dark:text-white text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none placeholder:text-gray-400 dark:placeholder:text-gray-500" placeholder="Max" type="number"/>
+</div>
+</div>
+</div>
+</div>
+<!-- Section 4: Locations -->
+<div class="flex flex-col gap-3 pb-4">
+<h2 class="text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Preferred Locations</h2>
+<div class="w-full min-h-[52px] p-2 bg-gray-50 dark:bg-input-dark border border-gray-200 dark:border-transparent rounded-xl flex flex-wrap gap-2 items-center focus-within:border-primary focus-within:ring-1 focus-within:ring-primary transition-all">
+<!-- Tag 1 -->
+<div class="flex items-center gap-1 pl-3 pr-2 py-1.5 bg-primary/10 dark:bg-primary/20 text-primary rounded-lg">
+<span class="text-sm font-medium">New York, NY</span>
+<button class="hover:bg-primary/20 rounded p-0.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<!-- Tag 2 -->
+<div class="flex items-center gap-1 pl-3 pr-2 py-1.5 bg-primary/10 dark:bg-primary/20 text-primary rounded-lg">
+<span class="text-sm font-medium">Austin, TX</span>
+<button class="hover:bg-primary/20 rounded p-0.5 transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<!-- Input -->
+<input class="flex-1 bg-transparent border-none text-gray-900 dark:text-white text-sm focus:ring-0 placeholder:text-gray-400 dark:placeholder:text-gray-500 min-w-[200px] h-8" placeholder="Type city or country and press enter..." type="text"/>
+</div>
+</div>
+</form>
+</div>
+<!-- Footer -->
+<div class="px-8 py-6 border-t border-gray-200 dark:border-gray-800 flex justify-between items-center bg-gray-50 dark:bg-[#151625]">
+<button class="px-6 py-2.5 rounded-xl text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white font-medium text-sm transition-colors hover:bg-gray-200 dark:hover:bg-[#2f324b]" type="button">
+                Back
+            </button>
+<button class="px-8 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white font-semibold text-sm shadow-lg shadow-primary/25 transition-all transform hover:-translate-y-0.5 flex items-center gap-2" type="button">
+                Next Step
+                <span class="material-symbols-outlined text-sm">arrow_forward</span>
+</button>
+</div>
+</div>
+</body></html>

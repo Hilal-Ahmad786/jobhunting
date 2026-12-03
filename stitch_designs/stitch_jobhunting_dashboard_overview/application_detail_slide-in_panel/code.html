@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Application Detail Slide-in Panel</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+<style>
+        /* Custom scrollbar for subtle appearance */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #374151;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4b5563;
+        }
+    </style>
+</head>
+<body class="bg-background-light dark:bg-background-dark font-display h-screen w-full overflow-hidden relative text-slate-900 dark:text-white">
+<!-- Background Context (Simulating the app behind the slide-over) -->
+<div aria-hidden="true" class="absolute inset-0 flex p-8 gap-6 opacity-20 pointer-events-none">
+<div class="w-64 hidden md:flex flex-col gap-4 border-r border-slate-200 dark:border-slate-800 pr-6">
+<div class="h-10 w-full bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+<div class="h-6 w-3/4 bg-slate-200 dark:bg-slate-800 rounded-lg mt-4"></div>
+<div class="h-6 w-1/2 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+<div class="h-6 w-2/3 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+</div>
+<div class="flex-1 flex flex-col gap-6">
+<div class="h-16 w-full bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+<div class="h-48 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+<div class="h-48 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+<div class="h-48 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+</div>
+<div class="flex-1 bg-slate-200 dark:bg-slate-800 rounded-lg"></div>
+</div>
+</div>
+<!-- Backdrop Overlay -->
+<div class="absolute inset-0 bg-slate-900/60 backdrop-blur-[2px] z-40 transition-opacity"></div>
+<!-- Slide-in Panel -->
+<div class="absolute top-0 right-0 h-full w-full max-w-[480px] bg-white dark:bg-[#151525] shadow-2xl shadow-black z-50 flex flex-col border-l border-slate-200 dark:border-[#2d2d3f] transform transition-transform duration-300 ease-in-out">
+<!-- Header Section -->
+<div class="px-6 py-5 border-b border-slate-100 dark:border-[#2d2d3f] shrink-0 bg-white dark:bg-[#151525] z-10">
+<div class="flex items-start justify-between gap-4">
+<div class="flex flex-col gap-1">
+<h2 class="text-xl md:text-2xl font-bold text-slate-900 dark:text-white leading-tight">Senior Software Engineer</h2>
+<p class="text-slate-500 dark:text-[#9d9db9] text-base font-medium">Google</p>
+</div>
+<button class="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors p-2 -mr-2 rounded-full hover:bg-slate-100 dark:hover:bg-[#282839]">
+<span class="material-symbols-outlined font-light">close</span>
+</button>
+</div>
+<div class="mt-4">
+<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-400 text-sm font-semibold tracking-wide">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+</span>
+                    Interview
+                </span>
+</div>
+</div>
+<!-- Scrollable Content Area -->
+<div class="flex-1 overflow-y-auto px-6 py-6 scroll-smooth">
+<!-- Timeline Component -->
+<div class="mb-10">
+<div class="flex items-center gap-2 mb-6">
+<span class="material-symbols-outlined text-primary" style="font-size: 20px;">timeline</span>
+<h3 class="text-slate-900 dark:text-white text-lg font-bold leading-tight">Timeline</h3>
+</div>
+<div class="grid grid-cols-[32px_1fr] gap-x-4">
+<!-- Event 1 (Latest/Active) -->
+<div class="flex flex-col items-center">
+<div class="mt-1 flex items-center justify-center size-8 rounded-full bg-primary text-white shadow-lg shadow-primary/30 z-10 ring-4 ring-white dark:ring-[#151525]">
+<span class="material-symbols-outlined" style="font-size: 18px;">calendar_month</span>
+</div>
+<div class="w-[2px] bg-slate-200 dark:bg-[#3b3c54] grow min-h-[40px]"></div>
+</div>
+<div class="pb-8 pt-1">
+<p class="text-slate-900 dark:text-white text-base font-semibold">Technical Interview Scheduled</p>
+<p class="text-slate-500 dark:text-[#9d9db9] text-sm mt-0.5">Jan 22</p>
+</div>
+<!-- Event 2 (Completed) -->
+<div class="flex flex-col items-center">
+<div class="w-[2px] bg-slate-200 dark:bg-[#3b3c54] h-2"></div>
+<div class="flex items-center justify-center size-8 rounded-full bg-slate-100 dark:bg-[#282839] text-slate-500 dark:text-slate-400 z-10 ring-4 ring-white dark:ring-[#151525]">
+<span class="material-symbols-outlined" style="font-size: 18px;">call</span>
+</div>
+<div class="w-[2px] bg-slate-200 dark:bg-[#3b3c54] grow min-h-[40px]"></div>
+</div>
+<div class="pb-8 pt-1">
+<p class="text-slate-900 dark:text-white text-base font-medium opacity-80">Screening Call</p>
+<p class="text-slate-500 dark:text-[#9d9db9] text-sm mt-0.5">Jan 18</p>
+</div>
+<!-- Event 3 (Completed) -->
+<div class="flex flex-col items-center">
+<div class="w-[2px] bg-slate-200 dark:bg-[#3b3c54] h-2"></div>
+<div class="flex items-center justify-center size-8 rounded-full bg-slate-100 dark:bg-[#282839] text-slate-500 dark:text-slate-400 z-10 ring-4 ring-white dark:ring-[#151525]">
+<span class="material-symbols-outlined" style="font-size: 18px;">check_circle</span>
+</div>
+</div>
+<div class="pt-1">
+<p class="text-slate-900 dark:text-white text-base font-medium opacity-80">Applied</p>
+<p class="text-slate-500 dark:text-[#9d9db9] text-sm mt-0.5">Jan 15</p>
+</div>
+</div>
+</div>
+<!-- Documents Section -->
+<div class="mb-10">
+<div class="flex items-center gap-2 mb-4">
+<span class="material-symbols-outlined text-slate-400 dark:text-slate-500" style="font-size: 20px;">folder_open</span>
+<h3 class="text-slate-900 dark:text-white text-lg font-bold leading-tight">Documents</h3>
+</div>
+<div class="flex flex-col gap-3">
+<!-- List Item 1 -->
+<div class="group flex items-center gap-4 bg-slate-50 dark:bg-[#1c1c2e] border border-slate-200 dark:border-[#2d2d3f] px-4 py-3 rounded-xl hover:border-primary/40 dark:hover:border-primary/40 transition-all cursor-pointer">
+<div class="flex items-center justify-center rounded-lg bg-white dark:bg-[#282839] border border-slate-100 dark:border-transparent shrink-0 size-10 text-red-500 dark:text-red-400 shadow-sm">
+<span class="material-symbols-outlined">picture_as_pdf</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-slate-900 dark:text-white text-sm font-medium truncate">Main_CV.pdf</p>
+<p class="text-slate-500 text-xs mt-0.5">2.4 MB • Uploaded Jan 15</p>
+</div>
+<button class="flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-primary hover:bg-slate-200 dark:hover:bg-[#343447] transition-colors">
+<span class="material-symbols-outlined" style="font-size: 20px;">download</span>
+</button>
+</div>
+<!-- List Item 2 -->
+<div class="group flex items-center gap-4 bg-slate-50 dark:bg-[#1c1c2e] border border-slate-200 dark:border-[#2d2d3f] px-4 py-3 rounded-xl hover:border-primary/40 dark:hover:border-primary/40 transition-all cursor-pointer">
+<div class="flex items-center justify-center rounded-lg bg-white dark:bg-[#282839] border border-slate-100 dark:border-transparent shrink-0 size-10 text-red-500 dark:text-red-400 shadow-sm">
+<span class="material-symbols-outlined">picture_as_pdf</span>
+</div>
+<div class="flex-1 min-w-0">
+<p class="text-slate-900 dark:text-white text-sm font-medium truncate">Google_Cover_Letter.pdf</p>
+<p class="text-slate-500 text-xs mt-0.5">1.1 MB • Uploaded Jan 15</p>
+</div>
+<button class="flex items-center justify-center size-8 rounded-lg text-slate-400 hover:text-primary hover:bg-slate-200 dark:hover:bg-[#343447] transition-colors">
+<span class="material-symbols-outlined" style="font-size: 20px;">download</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Notes Section -->
+<div class="mb-4">
+<div class="flex items-center gap-2 mb-4">
+<span class="material-symbols-outlined text-slate-400 dark:text-slate-500" style="font-size: 20px;">edit_note</span>
+<h3 class="text-slate-900 dark:text-white text-lg font-bold leading-tight">Notes</h3>
+</div>
+<div class="relative group">
+<textarea class="w-full bg-slate-50 dark:bg-[#1c1c2e] text-slate-700 dark:text-slate-300 text-sm rounded-xl p-4 min-h-[180px] border border-slate-200 dark:border-[#2d2d3f] focus:ring-2 focus:ring-primary/50 focus:border-primary outline-none resize-none leading-relaxed placeholder-slate-400 dark:placeholder-slate-600 transition-all" spellcheck="false">Focus on system design.
+Review Big O notation.
+Prepare STAR method examples for leadership questions.</textarea>
+<!-- Decorative corner indicator -->
+<div class="absolute bottom-3 right-3 text-slate-300 dark:text-slate-600 pointer-events-none group-focus-within:text-primary/50 transition-colors">
+<span class="material-symbols-outlined" style="font-size: 16px;">drag_handle</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Sticky Footer -->
+<div class="p-6 border-t border-slate-100 dark:border-[#2d2d3f] bg-white dark:bg-[#151525] shrink-0 flex items-center justify-between z-10 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] dark:shadow-none">
+<a class="group flex items-center gap-1.5 text-primary hover:text-primary/80 text-sm font-medium transition-colors" href="#">
+<span>View Original Job</span>
+<span class="material-symbols-outlined group-hover:translate-x-0.5 transition-transform" style="font-size: 16px;">arrow_outward</span>
+</a>
+<button class="flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 border border-transparent hover:border-red-200 dark:hover:border-red-500/20 rounded-lg text-sm font-medium transition-all active:scale-95">
+<span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+<span>Delete Application</span>
+</button>
+</div>
+</div>
+</body></html>

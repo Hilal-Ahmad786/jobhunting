@@ -12,6 +12,9 @@ from pathlib import Path
 project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
+# Let the installed Qt runtime resolve its own plugins. The previous Desktop
+# workaround copied stale binary plugins into a shared temporary directory.
+
 def check_dependencies():
     """Check if all required dependencies are available"""
     required_modules = [
@@ -65,6 +68,10 @@ def setup_logging():
 def main():
     """Main application entry point"""
     
+    os.chdir(project_root)
+    from dotenv import load_dotenv
+    load_dotenv(project_root / ".env")
+
     # Check dependencies first
     if not check_dependencies():
         return 1

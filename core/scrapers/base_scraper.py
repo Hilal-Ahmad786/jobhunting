@@ -81,6 +81,32 @@ class BaseScraper(ABC):
     Provides common functionality and interface that all scrapers must implement
     """
     
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        method = cls.__dict__.get('scrape_jobs')
+        if method:
+            from functools import wraps
+            @wraps(method)
+            def live_results(self, *args, _method=method, **kwargs):
+                jobs = _method(self, *args, **kwargs)
+                if self.config.get('demo_mode', False):
+                    return jobs
+                from core.utils.job_filters import is_sample
+                live = [job for job in jobs if not is_sample(job)]
+                if len(live) != len(jobs):
+                    self.stats['errors'].append('Provider returned sample data; no verified live listings.')
+                return live
+            cls.scrape_jobs = live_results
+        # Sample generators are available only in explicitly requested demo mode.
+        for name, method in list(cls.__dict__.items()):
+            if callable(method) and ('sample' in name or 'fallback' in name) and name.startswith('_'):
+                def demo_only(self, *args, _method=method, **kwargs):
+                    if not self.config.get('demo_mode', False):
+                        self.stats['errors'].append('Provider returned no live listings; sample fallback disabled.')
+                        return []
+                    return _method(self, *args, **kwargs)
+                setattr(cls, name, demo_only)
+
     def __init__(self, config: Dict[str, Any] = None):
         self.config = config or {}
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -217,7 +243,7 @@ class BaseScraper(ABC):
         from urllib3.util.retry import Retry
         
         retry_strategy = Retry(
-            total=3,
+            total=self.config.get("max_retries", 1),
             backoff_factor=1,
             status_forcelist=[429, 500, 502, 503, 504],
         )
@@ -234,9 +260,9 @@ class BaseScraper(ABC):
             self.rate_limiter.wait()
             
             if method.upper() == 'GET':
-                response = self.session.get(url, timeout=30, **kwargs)
+                response = self.session.get(url, timeout=self.config.get("timeout", 15), **kwargs)
             elif method.upper() == 'POST':
-                response = self.session.post(url, timeout=30, **kwargs)
+                response = self.session.post(url, timeout=self.config.get("timeout", 15), **kwargs)
             else:
                 raise ValueError(f"Unsupported HTTP method: {method}")
             

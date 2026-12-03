@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Export Application Data</title>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#4245f0",
+                        "background-light": "#f6f6f8",
+                        "background-dark": "#101122",
+                        "surface-dark": "#1C1C2E", // Slightly lighter than background-dark for modal
+                        "surface-border": "#2D2D44",
+                    },
+                    fontFamily: {
+                        "display": ["Inter", "sans-serif"]
+                    },
+                    borderRadius: { "DEFAULT": "0.5rem", "lg": "1rem", "xl": "1.5rem", "full": "9999px" },
+                },
+            },
+        }
+    </script>
+<style>/* Custom scrollbar for webkit */
+::-webkit-scrollbar {
+    width: 8px
+    }
+::-webkit-scrollbar-track {
+    background: transparent
+    }
+::-webkit-scrollbar-thumb {
+    background: #3b3c54;
+    border-radius: 4px
+    }
+.custom-checkbox:checked {
+    background-image: url(https://lh3.googleusercontent.com/aida-public/AB6AXuB2hBWAsz0gbnEm_Ioo-qeaYQ3k1e7IWLOnPMRhsvl5_9JCk1r7IXNNLcsdCiFXqWLq8F_UQ3Gy7gz1UkyrQ5WTz5bW8S3AuiTrUrYKJNyWEnlPxC8pPuhI0-JfphXGCYmNZGRk90bIwNQvnpXst0m3gb68-fHkb--J91amGaya8oUsC_s3iJq2DEM0-uj5F3g6FDerdK9NRZ7XSwIVoV34ajMqy_xRIwgF9V8v2tIvZYPGVaEjWvZrov_GeE-PN8yGT_MWg4b283k)
+    }</style>
+</head>
+<body class="relative flex h-screen w-full flex-col bg-background-light dark:bg-background-dark overflow-hidden font-display antialiased">
+<!-- Backdrop/Overlay -->
+<div class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+<!-- Modal Container -->
+<div class="w-full max-w-[640px] bg-white dark:bg-surface-dark rounded-xl shadow-2xl flex flex-col max-h-[90vh] ring-1 ring-white/10">
+<!-- Modal Header -->
+<div class="flex items-center justify-between px-6 py-5 border-b border-gray-200 dark:border-surface-border shrink-0">
+<div>
+<h2 class="text-gray-900 dark:text-white text-xl font-bold leading-tight tracking-tight">Export Application Data</h2>
+<p class="text-gray-500 dark:text-gray-400 text-sm mt-1">Download your job search history and analytics</p>
+</div>
+<button class="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-white/5">
+<span class="material-symbols-outlined text-2xl">close</span>
+</button>
+</div>
+<!-- Modal Content (Scrollable) -->
+<div class="p-6 overflow-y-auto flex-1 custom-scrollbar">
+<!-- Section 1: Data Selection -->
+<div class="mb-8">
+<h3 class="text-gray-900 dark:text-white text-base font-semibold leading-tight mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">database</span>
+                        Select Data to Export
+                    </h3>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+<!-- Checkbox Item -->
+<label class="group relative flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-surface-border hover:border-primary/50 dark:hover:border-primary/50 bg-gray-50 dark:bg-white/5 cursor-pointer transition-all">
+<input checked="" class="custom-checkbox h-5 w-5 rounded border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-primary/20 focus:ring-offset-0 checked:bg-primary checked:border-primary transition-all" type="checkbox"/>
+<div>
+<p class="text-gray-900 dark:text-white font-medium text-sm">Saved Jobs</p>
+<p class="text-gray-500 dark:text-gray-400 text-xs">Bookmarks &amp; interest lists</p>
+</div>
+</label>
+<!-- Checkbox Item -->
+<label class="group relative flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-surface-border hover:border-primary/50 dark:hover:border-primary/50 bg-gray-50 dark:bg-white/5 cursor-pointer transition-all">
+<input checked="" class="custom-checkbox h-5 w-5 rounded border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-primary/20 focus:ring-offset-0 checked:bg-primary checked:border-primary transition-all" type="checkbox"/>
+<div>
+<p class="text-gray-900 dark:text-white font-medium text-sm">Active Applications</p>
+<p class="text-gray-500 dark:text-gray-400 text-xs">Status, notes &amp; timeline</p>
+</div>
+</label>
+<!-- Checkbox Item -->
+<label class="group relative flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-surface-border hover:border-primary/50 dark:hover:border-primary/50 bg-gray-50 dark:bg-white/5 cursor-pointer transition-all">
+<input class="custom-checkbox h-5 w-5 rounded border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-primary/20 focus:ring-offset-0 checked:bg-primary checked:border-primary transition-all" type="checkbox"/>
+<div>
+<p class="text-gray-900 dark:text-white font-medium text-sm">Interview Analytics</p>
+<p class="text-gray-500 dark:text-gray-400 text-xs">Performance metrics</p>
+</div>
+</label>
+<!-- Checkbox Item -->
+<label class="group relative flex items-center gap-3 p-3 rounded-lg border border-gray-200 dark:border-surface-border hover:border-primary/50 dark:hover:border-primary/50 bg-gray-50 dark:bg-white/5 cursor-pointer transition-all">
+<input class="custom-checkbox h-5 w-5 rounded border-gray-300 dark:border-gray-600 bg-transparent text-primary focus:ring-primary/20 focus:ring-offset-0 checked:bg-primary checked:border-primary transition-all" type="checkbox"/>
+<div>
+<p class="text-gray-900 dark:text-white font-medium text-sm">User Profile</p>
+<p class="text-gray-500 dark:text-gray-400 text-xs">Resume &amp; personal data</p>
+</div>
+</label>
+</div>
+</div>
+<!-- Section 2: Format Selection -->
+<div class="mb-8">
+<h3 class="text-gray-900 dark:text-white text-base font-semibold leading-tight mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">description</span>
+                        File Format
+                    </h3>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+<label class="relative cursor-pointer">
+<input class="peer sr-only" name="format" type="radio"/>
+<div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-surface-border p-3 h-20 bg-white dark:bg-transparent text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-primary ring-0 peer-checked:ring-1 peer-checked:ring-primary transition-all">
+<span class="material-symbols-outlined text-2xl">data_object</span>
+<span class="text-xs font-semibold">JSON</span>
+</div>
+</label>
+<label class="relative cursor-pointer">
+<input checked="" class="peer sr-only" name="format" type="radio"/>
+<div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-surface-border p-3 h-20 bg-white dark:bg-transparent text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-primary ring-0 peer-checked:ring-1 peer-checked:ring-primary transition-all">
+<span class="material-symbols-outlined text-2xl">table_rows</span>
+<span class="text-xs font-semibold">CSV</span>
+</div>
+</label>
+<label class="relative cursor-pointer">
+<input class="peer sr-only" name="format" type="radio"/>
+<div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-surface-border p-3 h-20 bg-white dark:bg-transparent text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-primary ring-0 peer-checked:ring-1 peer-checked:ring-primary transition-all">
+<span class="material-symbols-outlined text-2xl">table_view</span>
+<span class="text-xs font-semibold">Excel</span>
+</div>
+</label>
+<label class="relative cursor-pointer">
+<input class="peer sr-only" name="format" type="radio"/>
+<div class="flex flex-col items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-surface-border p-3 h-20 bg-white dark:bg-transparent text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 peer-checked:border-primary peer-checked:bg-primary/5 peer-checked:text-primary ring-0 peer-checked:ring-1 peer-checked:ring-primary transition-all">
+<span class="material-symbols-outlined text-2xl">picture_as_pdf</span>
+<span class="text-xs font-semibold">PDF</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Section 3: Date & Settings -->
+<div>
+<h3 class="text-gray-900 dark:text-white text-base font-semibold leading-tight mb-4 flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                        Settings &amp; Privacy
+                    </h3>
+<div class="flex flex-col gap-4">
+<!-- Date Range -->
+<div class="flex flex-wrap items-center gap-3">
+<div class="relative grow max-w-sm">
+<div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+<span class="material-symbols-outlined text-gray-500 text-lg">calendar_month</span>
+</div>
+<input class="bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-surface-border text-gray-900 dark:text-white text-sm rounded-lg focus:ring-primary focus:border-primary block w-full pl-10 p-2.5" placeholder="Oct 24, 2023 - Nov 24, 2023" type="text"/>
+</div>
+<div class="flex gap-2">
+<button class="px-3 py-2 text-xs font-medium text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition-colors border border-transparent">
+                                    Last 30 Days
+                                </button>
+<button class="px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-white/5 hover:bg-gray-200 dark:hover:bg-white/10 rounded-lg transition-colors border border-transparent">
+                                    All Time
+                                </button>
+</div>
+</div>
+<!-- Toggles -->
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+<!-- Toggle 1 -->
+<label class="inline-flex items-center justify-between cursor-pointer group">
+<span class="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-white transition-colors">Include archived items</span>
+<input class="sr-only peer" type="checkbox" value=""/>
+<div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</label>
+<!-- Toggle 2 -->
+<label class="inline-flex items-center justify-between cursor-pointer group">
+<span class="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-white transition-colors">Anonymize sensitive data</span>
+<input checked="" class="sr-only peer" type="checkbox" value=""/>
+<div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-primary"></div>
+</label>
+</div>
+</div>
+</div>
+</div>
+<!-- Footer -->
+<div class="px-6 py-4 bg-gray-50 dark:bg-[#151522] border-t border-gray-200 dark:border-surface-border flex justify-end gap-3 shrink-0 rounded-b-xl">
+<button class="px-5 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-white/5 border border-gray-300 dark:border-surface-border rounded-lg hover:bg-gray-50 dark:hover:bg-white/10 focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-700 transition-all">
+                    Cancel
+                </button>
+<button class="flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-primary rounded-lg hover:bg-primary/90 focus:ring-4 focus:ring-primary/30 shadow-lg shadow-primary/25 transition-all">
+<span class="material-symbols-outlined text-[18px]">download</span>
+                    Export Data
+                </button>
+</div>
+</div>
+</div>
+</body></html>
