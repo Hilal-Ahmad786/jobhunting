@@ -3,7 +3,7 @@
 
 from typing import Dict, List, Optional, Tuple
 
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QSizePolicy, QComboBox, QFrame, QHBoxLayout, QHeaderView, QLabel, QMenu, QPushButton, QScrollArea,
@@ -12,6 +12,8 @@ from PyQt6.QtWidgets import (
 
 from core.utils.inbox_store import SKIP_REASONS
 from core.utils.job_matcher import MatchResult
+from gui.widgets.brand_widgets import PageHeader, IconChip
+from gui.styles import icons
 from gui.styles.theme import StyleSheets, Theme
 from gui.widgets.job_details_panel import JobDetailsPanel
 from gui.widgets.results_view import _company_name, _location_text
@@ -57,8 +59,7 @@ class InboxPage(QWidget):
         header.setSpacing(12)
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title = QLabel("Review Inbox")
-        title.setStyleSheet(f"font-size: 24px; font-weight: 700; color: {c.text_primary};")
+        title = PageHeader("Decide", "Review Inbox")
         self._subtitle = QLabel("")
         self._subtitle.setStyleSheet(f"font-size: 13px; color: {c.text_secondary};")
         title_box.addWidget(title)
@@ -78,12 +79,16 @@ class InboxPage(QWidget):
         self._min.currentIndexChanged.connect(lambda _i: self.min_score_changed.emit(self._min.currentData()))
         header.addWidget(self._min)
 
-        self._undo_btn = QPushButton("↶ Undo")
+        self._undo_btn = QPushButton("  Undo")
+        self._undo_btn.setIcon(icons.icon("ArrowUturnLeft", Theme.get_colors().text_primary, 18, 1.7))
+        self._undo_btn.setIconSize(QSize(18, 18))
         self._undo_btn.setToolTip("Undo the last decision (Ctrl+Z)")
         self._undo_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
         self._undo_btn.clicked.connect(self.undo_requested)
         header.addWidget(self._undo_btn)
-        settings_btn = QPushButton("⚙ Match settings")
+        settings_btn = QPushButton("  Match settings")
+        settings_btn.setIcon(icons.icon("AdjustmentsHorizontal", Theme.get_colors().text_primary, 18, 1.7))
+        settings_btn.setIconSize(QSize(18, 18))
         settings_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
         settings_btn.clicked.connect(self.settings_requested)
         header.addWidget(settings_btn)
@@ -185,14 +190,19 @@ class InboxPage(QWidget):
         bar = QHBoxLayout(self._bar)
         bar.setContentsMargins(14, 10, 14, 10)
         bar.setSpacing(10)
-        approve = QPushButton("✓  Approve  (A)")
+        approve = QPushButton("  Approve  (A)")
+        approve.setIcon(icons.icon("Check", "#ffffff", 18, 1.7))
+        approve.setIconSize(QSize(18, 18))
         approve.setToolTip("Add to Applications as a draft and open the posting so you can apply")
         approve.setStyleSheet(StyleSheets.get_button_style("primary"))
         approve.clicked.connect(lambda: self._emit_current(self.approve_requested))
-        self._skip_btn = QPushButton("✕  Skip  (S)")
+        self._skip_btn = QPushButton("  Skip  (S)")
+        self._skip_btn.setIcon(icons.icon("XMark", Theme.get_colors().text_primary, 18, 1.7))
+        self._skip_btn.setIconSize(QSize(18, 18))
         self._skip_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
         self._skip_btn.clicked.connect(lambda: self._emit_skip("other"))
-        skip_menu = QPushButton("▾")
+        skip_menu = QPushButton("")
+        skip_menu.setIcon(icons.icon("ChevronDown", Theme.get_colors().text_primary, 16, 1.8))
         skip_menu.setToolTip("Skip with a reason")
         skip_menu.setFixedWidth(44)
         skip_menu.setStyleSheet(StyleSheets.get_button_style("secondary") +
@@ -201,15 +211,21 @@ class InboxPage(QWidget):
         for reason_id, label in SKIP_REASONS.items():
             menu.addAction(label).triggered.connect(lambda _=False, r=reason_id: self._emit_skip(r))
         skip_menu.setMenu(menu)
-        save = QPushButton("★  Save  (B)")
+        save = QPushButton("  Save  (B)")
+        save.setIcon(icons.icon("Bookmark", Theme.get_colors().text_primary, 18, 1.7))
+        save.setIconSize(QSize(18, 18))
         save.setToolTip("Bookmark for later")
         save.setStyleSheet(StyleSheets.get_button_style("secondary"))
         save.clicked.connect(lambda: self._emit_current(self.save_requested))
-        open_btn = QPushButton("↗  Open  (O)")
+        open_btn = QPushButton("  Open  (O)")
+        open_btn.setIcon(icons.icon("ArrowTopRightOnSquare", Theme.get_colors().text_primary, 18, 1.7))
+        open_btn.setIconSize(QSize(18, 18))
         open_btn.setToolTip("Open the posting in your browser without deciding")
         open_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
         open_btn.clicked.connect(lambda: self._emit_current(self.open_requested, advance=False))
-        cv = QPushButton("✦  Prepare CV  (C)")
+        cv = QPushButton("  Prepare CV  (C)")
+        cv.setIcon(icons.icon("Sparkles", Theme.get_colors().text_primary, 18, 1.7))
+        cv.setIconSize(QSize(18, 18))
         cv.setToolTip("Tailor your CV and cover letter for this job")
         cv.setStyleSheet(StyleSheets.get_button_style("secondary"))
         cv.clicked.connect(lambda: self._emit_current(self.prepare_cv_requested, advance=False))

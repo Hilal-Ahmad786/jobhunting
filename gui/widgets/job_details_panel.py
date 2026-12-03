@@ -17,11 +17,12 @@ from PyQt6.QtWidgets import (
     QFrame, QScrollArea, QSizePolicy, QTextBrowser, QGridLayout,
     QGraphicsDropShadowEffect
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QUrl
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QUrl
 from PyQt6.QtGui import QDesktopServices, QPixmap, QColor
 from typing import Optional, Dict, Any, List
 
 from gui.widgets.base_widgets import MatchScoreGauge, Badge, Card, TagWidget
+from gui.styles import icons
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -220,26 +221,32 @@ class JobDetailsPanel(QWidget):
         layout.setSpacing(12)
 
         # Apply button - prominent
-        self._apply_btn = QPushButton("\u2713  Apply Now")
+        self._apply_btn = QPushButton("  Apply")
+        self._apply_btn.setIcon(icons.icon("Check", "#ffffff", 18, 1.9))
+        self._apply_btn.setIconSize(QSize(18, 18))
         self._apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._apply_btn.setStyleSheet(StyleSheets.get_button_style("success"))
+        self._apply_btn.setStyleSheet(StyleSheets.get_button_style("success") + "QPushButton { padding: 0 16px; }")
         self._apply_btn.setMinimumHeight(44)
         self._apply_btn.clicked.connect(lambda: self.apply_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._apply_btn)
 
         # Bookmark button
-        self._bookmark_btn = QPushButton("\u2606  Bookmark")
+        self._bookmark_btn = QPushButton("  Bookmark")
+        self._bookmark_btn.setIcon(icons.icon("Bookmark", Theme.get_colors().text_primary, 18, 1.7))
+        self._bookmark_btn.setIconSize(QSize(18, 18))
         self._bookmark_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._bookmark_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        self._bookmark_btn.setStyleSheet(StyleSheets.get_button_style("secondary") + "QPushButton { padding: 0 16px; }")
         self._bookmark_btn.setMinimumHeight(44)
         self._bookmark_btn.setCheckable(True)
         self._bookmark_btn.clicked.connect(self._on_bookmark_clicked)
         layout.addWidget(self._bookmark_btn)
 
         # Optimize CV button
-        self._optimize_btn = QPushButton("\u2728  Optimize CV")
+        self._optimize_btn = QPushButton("  Optimize CV")
+        self._optimize_btn.setIcon(icons.icon("Sparkles", "#ffffff", 18, 1.7))
+        self._optimize_btn.setIconSize(QSize(18, 18))
         self._optimize_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._optimize_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        self._optimize_btn.setStyleSheet(StyleSheets.get_button_style("primary") + "QPushButton { padding: 0 16px; }")
         self._optimize_btn.setMinimumHeight(44)
         self._optimize_btn.clicked.connect(lambda: self.optimize_cv_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._optimize_btn)
@@ -359,7 +366,9 @@ class JobDetailsPanel(QWidget):
         layout.addWidget(self._description_browser)
 
         # View original button
-        view_btn = QPushButton("\u2197  View Original Posting")
+        view_btn = QPushButton("  View Original Posting")
+        view_btn.setIcon(icons.icon("ArrowTopRightOnSquare", Theme.get_colors().primary, 18, 1.7))
+        view_btn.setIconSize(QSize(18, 18))
         view_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         view_btn.setStyleSheet(StyleSheets.get_button_style("link"))
         view_btn.clicked.connect(self._open_job_url)

@@ -20,6 +20,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QPainterPath
 from typing import Optional, Dict, Any, List
 from collections import Counter
 
+from gui.widgets.brand_widgets import PageHeader, IconChip
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -58,22 +59,8 @@ class StatCard(QFrame):
         # Top row: icon and trend
         top_row = QHBoxLayout()
 
-        # Icon container
-        icon_frame = QFrame()
-        icon_frame.setFixedSize(40, 40)
-        icon_frame.setStyleSheet(f"""
-            .QFrame {{
-                background: {icon_color}20;
-                border-radius: 10px;
-            }}
-        """)
-        icon_layout = QHBoxLayout(icon_frame)
-        icon_layout.setContentsMargins(0, 0, 0, 0)
-        icon_label = QLabel(icon)
-        icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        icon_label.setStyleSheet(f"font-size: 18px;")
-        icon_layout.addWidget(icon_label)
-        top_row.addWidget(icon_frame)
+        # Icon chip (Heroicon, same style as the site's service icons)
+        top_row.addWidget(IconChip(icon, icon_color, 40, 20) if icon else QWidget())
 
         top_row.addStretch()
 
@@ -422,13 +409,7 @@ class AnalyticsDashboard(QWidget):
 
         # Title section
         title_section = QVBoxLayout()
-        title = QLabel("Analytics & Insights")
-        title.setStyleSheet(f"""
-            font-size: 28px;
-            font-weight: 800;
-            color: {c.text_primary};
-            letter-spacing: -0.5px;
-        """)
+        title = PageHeader("Insights", "Analytics & Insights")
         title_section.addWidget(title)
 
         subtitle = QLabel("Track your job search performance over the last 30 days")
@@ -525,16 +506,16 @@ class AnalyticsDashboard(QWidget):
         cards_layout = QHBoxLayout()
         cards_layout.setSpacing(16)
 
-        self._jobs_card = StatCard("Total Jobs Saved", "0", icon="📑", icon_color="#3b82f6", trend="+5%", trend_positive=True)
+        self._jobs_card = StatCard("Total Jobs Saved", "0", icon="Briefcase", icon_color=Theme.get_colors().primary, trend="+5%", trend_positive=True)
         cards_layout.addWidget(self._jobs_card)
 
-        self._apps_card = StatCard("Applications Sent", "0", icon="📤", icon_color="#c4572e", trend="+12%", trend_positive=True)
+        self._apps_card = StatCard("Applications Sent", "0", icon="InboxArrowDown", icon_color=Theme.get_colors().accent, trend="+12%", trend_positive=True)
         cards_layout.addWidget(self._apps_card)
 
-        self._response_card = StatCard("Response Rate", "0%", icon="💬", icon_color="#f97316", trend="-2%", trend_positive=False)
+        self._response_card = StatCard("Response Rate", "0%", icon="Envelope", icon_color=Theme.get_colors().info, trend="-2%", trend_positive=False)
         cards_layout.addWidget(self._response_card)
 
-        self._interview_card = StatCard("Interview Rate", "0%", icon="🤝", icon_color="#22c55e", trend="0%", trend_positive=True)
+        self._interview_card = StatCard("Interview Rate", "0%", icon="CalendarDays", icon_color=Theme.get_colors().warning, trend="0%", trend_positive=True)
         cards_layout.addWidget(self._interview_card)
 
         content_layout.addLayout(cards_layout)

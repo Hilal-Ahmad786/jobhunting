@@ -17,12 +17,13 @@ from PyQt6.QtWidgets import (
     QMessageBox, QFormLayout, QSlider, QFrame, QScrollArea,
     QSizePolicy
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, pyqtSignal
 from typing import Optional, Dict, Any
 import os
 import json
 
 from gui.dialogs.base_dialog import BaseDialog
+from gui.styles import icons
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -31,7 +32,9 @@ class SettingsNavButton(QPushButton):
 
     def __init__(self, text: str, icon: str = "", parent=None):
         super().__init__(parent)
-        self.setText(f"  {icon}  {text}" if icon else text)
+        self._icon_name = icon                       # Heroicon name
+        self.setText(f"  {text}")
+        self.setIconSize(QSize(18, 18))
         self.setCheckable(True)
         self.setFixedHeight(44)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -43,6 +46,8 @@ class SettingsNavButton(QPushButton):
 
     def _update_style(self, active: bool):
         c = Theme.get_colors()
+        if self._icon_name:
+            self.setIcon(icons.icon(self._icon_name, c.primary if active else c.text_secondary, 18, 1.6))
         if active:
             self.setStyleSheet(f"""
                 QPushButton {{
@@ -50,7 +55,7 @@ class SettingsNavButton(QPushButton):
                     padding: 0 16px;
                     border: none;
                     border-radius: 10px;
-                    background-color: rgba(14, 124, 123, 0.15);
+                    background-color: {Theme.tint(c.primary, 0.09)};
                     color: {c.primary};
                     font-size: 14px;
                     font-weight: 600;
@@ -125,11 +130,11 @@ class SettingsDialog(BaseDialog):
         # Navigation buttons
         self._nav_buttons = {}
         nav_items = [
-            ('general', 'General', '⚙'),
-            ('api', 'API Configuration', '🔑'),
-            ('scraping', 'Scraper Management', '⌕'),
-            ('notifications', 'Notifications', '🔔'),
-            ('data', 'Data & Storage', '💾'),
+            ('general', 'General', 'Cog6Tooth'),
+            ('api', 'API & Alerts', 'ShieldCheck'),
+            ('scraping', 'Sources', 'MagnifyingGlass'),
+            ('notifications', 'Notifications', 'Bell'),
+            ('data', 'Data & Storage', 'Cloud'),
         ]
 
         for section_id, name, icon in nav_items:
@@ -353,7 +358,7 @@ class SettingsDialog(BaseDialog):
         current_theme = self._settings['display'].get('theme_choice', 'paksoft')
         self._theme_combo.setCurrentIndex(max(0, self._theme_combo.findData(current_theme)))
         self._theme_combo.setStyleSheet(StyleSheets.get_combobox_style())
-        self._theme_combo.setFixedWidth(150)
+        self._theme_combo.setFixedWidth(200)
         theme_row.addWidget(self._theme_combo)
 
         theme_layout.addLayout(theme_row)

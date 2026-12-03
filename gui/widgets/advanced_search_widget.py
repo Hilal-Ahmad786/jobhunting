@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
     QCompleter, QFormLayout, QButtonGroup, QRadioButton,
     QScrollArea, QMenu, QInputDialog, QGraphicsDropShadowEffect
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QStringListModel
+from PyQt6.QtCore import Qt, QSize, pyqtSignal, QStringListModel
 from PyQt6.QtGui import QColor
 from typing import Optional, Dict, Any, List
 import json
@@ -31,6 +31,7 @@ from gui.widgets.base_widgets import (
 from core.utils.role_catalog import all_roles, ROLE_GROUPS
 from core.utils.location_data import suggest as location_suggest, canonical_location
 from gui.widgets.suggest_completer import attach_list_completer, attach_dynamic_completer
+from gui.styles import icons
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -98,7 +99,9 @@ class AdvancedSearchWidget(QWidget):
         header_layout.addStretch()
 
         # Toggle advanced button
-        self._toggle_btn = QPushButton("\u2699  Filters")
+        self._toggle_btn = QPushButton("  Filters")
+        self._toggle_btn.setIcon(icons.icon("AdjustmentsHorizontal", Theme.get_colors().text_primary, 18, 1.7))
+        self._toggle_btn.setIconSize(QSize(18, 18))
         self._toggle_btn.setCheckable(True)
         self._toggle_btn.setChecked(self._expanded)
         self._toggle_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -133,7 +136,9 @@ class AdvancedSearchWidget(QWidget):
 
         # Keywords input with icon
         self._keywords_input = QLineEdit()
-        self._keywords_input.setPlaceholderText("\u2315  Job title, keywords, or company...")
+        self._keywords_input.setPlaceholderText("Job title, keywords, or company...")
+        self._keywords_input.addAction(icons.icon("MagnifyingGlass", Theme.get_colors().text_muted, 18, 1.6),
+                                       QLineEdit.ActionPosition.LeadingPosition)
         self._keywords_input.setStyleSheet(f"""
             QLineEdit {{
                 padding: 14px 18px;
@@ -163,7 +168,9 @@ class AdvancedSearchWidget(QWidget):
 
         # Location input
         self._location_input = QLineEdit()
-        self._location_input.setPlaceholderText("\u2302  City, state, or 'Remote'")
+        self._location_input.setPlaceholderText("City, state, or 'Remote'")
+        self._location_input.addAction(icons.icon("MapPin", Theme.get_colors().text_muted, 18, 1.6),
+                                       QLineEdit.ActionPosition.LeadingPosition)
         self._location_input.setStyleSheet(f"""
             QLineEdit {{
                 padding: 14px 18px;
@@ -190,7 +197,9 @@ class AdvancedSearchWidget(QWidget):
         basic_layout.addWidget(self._location_input, 2)
 
         # Search button - prominent
-        self._search_btn = QPushButton("\u2315  Search Jobs")
+        self._search_btn = QPushButton("  Search Jobs")
+        self._search_btn.setIcon(icons.icon("MagnifyingGlass", "#ffffff", 18, 1.8))
+        self._search_btn.setIconSize(QSize(18, 18))
         self._search_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._search_btn.setStyleSheet(f"""
             QPushButton {{
@@ -515,7 +524,9 @@ class AdvancedSearchWidget(QWidget):
         """Toggle advanced filters visibility"""
         self._expanded = self._toggle_btn.isChecked()
         self._advanced_container.setVisible(self._expanded)
-        self._toggle_btn.setText("\u2715  Hide Filters" if self._expanded else "\u2699  Filters")
+        self._toggle_btn.setText("  Hide Filters" if self._expanded else "  Filters")
+        self._toggle_btn.setIcon(icons.icon("XMark" if self._expanded else "AdjustmentsHorizontal",
+                                            "#ffffff" if self._expanded else Theme.get_colors().text_primary, 18, 1.7))
 
     def _on_search(self):
         """Emit search request"""

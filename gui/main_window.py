@@ -21,7 +21,7 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem, QHeaderView, QStatusBar, QToolBar, QMessageBox,
     QSystemTrayIcon, QMenu, QProgressBar, QFrame, QTextEdit, QInputDialog, QGridLayout, QScrollArea, QSizePolicy
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject, QSize
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from core.utils import telegram_notifier
 from core.ingest.autosearch_plan import AutoSearchPlan
@@ -714,18 +714,14 @@ class MainWindow(QMainWindow):
         header_layout = QHBoxLayout()
         header_layout.setSpacing(16)
 
-        page_title = QLabel("Job Search")
-        page_title.setStyleSheet(f"""
-            font-size: 24px;
-            font-weight: 700;
-            color: {c.text_primary};
-            letter-spacing: -0.5px;
-        """)
+        page_title = PageHeader("Search", "Job Search")
         header_layout.addWidget(page_title)
 
         header_layout.addStretch()
 
-        connect_btn = QPushButton("\U0001F517  Connect Accounts")
+        connect_btn = QPushButton("  Connect Accounts")
+        connect_btn.setIcon(icons.icon("Link", "#ffffff", 18, 1.7))
+        connect_btn.setIconSize(QSize(18, 18))
         connect_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         connect_btn.setStyleSheet(f"""
             QPushButton {{
@@ -744,7 +740,9 @@ class MainWindow(QMainWindow):
             }}
             QPushButton:hover {{ border-color: {c.primary}; color: {c.primary}; }}
         """
-        save_search_btn = QPushButton("\u2606  Save search")
+        save_search_btn = QPushButton("  Save search")
+        save_search_btn.setIcon(icons.icon("Star", Theme.get_colors().text_primary, 18, 1.7))
+        save_search_btn.setIconSize(QSize(18, 18))
         save_search_btn.setToolTip("Run this search automatically and alert me about new jobs")
         save_search_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         save_search_btn.setStyleSheet(header_secondary_css)
@@ -818,7 +816,9 @@ class MainWindow(QMainWindow):
         list_header.addStretch()
 
         # Evaluate selected job button
-        evaluate_btn = QPushButton("⊕ Evaluate Job")
+        evaluate_btn = QPushButton("  Evaluate Job")
+        evaluate_btn.setIcon(icons.icon("Sparkles", Theme.get_colors().text_secondary, 18, 1.7))
+        evaluate_btn.setIconSize(QSize(18, 18))
         evaluate_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         evaluate_btn.setToolTip("Score selected job using A-F+G evaluation engine")
         evaluate_btn.setStyleSheet(f"""
@@ -840,7 +840,9 @@ class MainWindow(QMainWindow):
         list_header.addWidget(evaluate_btn)
 
         # ATS API Scan button
-        ats_btn = QPushButton("⟳ ATS Scan")
+        ats_btn = QPushButton("  ATS Scan")
+        ats_btn.setIcon(icons.icon("ArrowPath", Theme.get_colors().text_secondary, 18, 1.7))
+        ats_btn.setIconSize(QSize(18, 18))
         ats_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         ats_btn.setToolTip("Scan ATS platforms (Greenhouse, Lever, Ashby) without browser")
         ats_btn.setStyleSheet(f"""
@@ -876,14 +878,18 @@ class MainWindow(QMainWindow):
                 color: {c.primary};
             }}
         """
-        popout_btn = QPushButton("\u29c9 Open in window")
+        popout_btn = QPushButton("  Open in window")
+        popout_btn.setIcon(icons.icon("RectangleStack", Theme.get_colors().text_secondary, 18, 1.7))
+        popout_btn.setIconSize(QSize(18, 18))
         popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         popout_btn.setToolTip("Open the results in a separate window")
         popout_btn.setStyleSheet(header_btn_css)
         popout_btn.clicked.connect(self._open_results_window)
         list_header.addWidget(popout_btn)
 
-        self._expand_btn = QPushButton("\u2922 Expand")
+        self._expand_btn = QPushButton("  Expand")
+        self._expand_btn.setIcon(icons.icon("ArrowsPointingOut", Theme.get_colors().text_secondary, 18, 1.7))
+        self._expand_btn.setIconSize(QSize(18, 18))
         self._expand_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._expand_btn.setToolTip("Hide the search form so the results fill the page")
         self._expand_btn.setStyleSheet(header_btn_css)
@@ -945,8 +951,7 @@ class MainWindow(QMainWindow):
 
         header = QHBoxLayout()
         header.setSpacing(16)
-        title = QLabel("Applications")
-        title.setStyleSheet(f"font-size: 24px; font-weight: 700; color: {c.text_primary};")
+        title = PageHeader("Track", "Applications")
         header.addWidget(title)
         header.addStretch()
         manage_btn = QPushButton("Manage Applications")
@@ -1114,13 +1119,7 @@ class MainWindow(QMainWindow):
 
         # Header
         header_layout = QHBoxLayout()
-        title = QLabel("AI CV Optimizer")
-        title.setStyleSheet(f"""
-            font-size: 24px;
-            font-weight: 700;
-            color: {c.text_primary};
-            letter-spacing: -0.5px;
-        """)
+        title = PageHeader("AI tools", "AI CV Optimizer")
         header_layout.addWidget(title)
 
         # Pro badge
@@ -1318,7 +1317,9 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(stats_widget)
 
         # CTA button
-        cta_btn = QPushButton("✦ Start Optimizing")
+        cta_btn = QPushButton("  Start Optimizing")
+        cta_btn.setIcon(icons.icon("Sparkles", "#ffffff", 18, 1.7))
+        cta_btn.setIconSize(QSize(18, 18))
         cta_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         cta_btn.setMinimumHeight(48)
         cta_btn.setStyleSheet(f"""
@@ -1358,8 +1359,7 @@ class MainWindow(QMainWindow):
 
         # Header
         header = QHBoxLayout()
-        title = QLabel("Job Pipeline")
-        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        title = PageHeader("Automation", "Job Pipeline")
         header.addWidget(title)
         header.addStretch()
 
@@ -1369,7 +1369,9 @@ class MainWindow(QMainWindow):
         add_btn.clicked.connect(self._pipeline_add_urls)
         header.addWidget(add_btn)
 
-        process_btn = QPushButton("⟳ Process All")
+        process_btn = QPushButton("  Process All")
+        process_btn.setIcon(icons.icon("ArrowPath", Theme.get_colors().text_primary, 18, 1.7))
+        process_btn.setIconSize(QSize(18, 18))
         process_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         process_btn.setStyleSheet(StyleSheets.get_button_style("secondary") if hasattr(StyleSheets, 'get_button_style') else "")
         process_btn.clicked.connect(self._pipeline_process)
@@ -1500,8 +1502,7 @@ class MainWindow(QMainWindow):
         c = Theme.get_colors()
 
         header = QHBoxLayout()
-        title = QLabel("Interview Prep")
-        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        title = PageHeader("Prepare", "Interview Prep")
         header.addWidget(title)
 
         badge = QLabel("▶ STAR Stories")
@@ -1603,12 +1604,13 @@ class MainWindow(QMainWindow):
         c = Theme.get_colors()
 
         header = QHBoxLayout()
-        title = QLabel("Follow-up Tracker")
-        title.setStyleSheet(f"font-size:24px;font-weight:700;color:{c.text_primary};letter-spacing:-0.5px;")
+        title = PageHeader("Stay in touch", "Follow-up Tracker")
         header.addWidget(title)
         header.addStretch()
 
-        refresh_btn = QPushButton("⟳ Refresh")
+        refresh_btn = QPushButton("  Refresh")
+        refresh_btn.setIcon(icons.icon("ArrowPath", Theme.get_colors().text_primary, 18, 1.7))
+        refresh_btn.setIconSize(QSize(18, 18))
         refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         refresh_btn.setStyleSheet(StyleSheets.get_button_style("secondary") if hasattr(StyleSheets, 'get_button_style') else "")
         refresh_btn.clicked.connect(self._refresh_followups)
@@ -2033,24 +2035,27 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
 
-        search_action = QAction("Search", self)
+        toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        toolbar.setIconSize(QSize(18, 18))
+        _ic = lambda n: icons.icon(n, Theme.get_colors().text_primary, 18, 1.6)
+        search_action = QAction(_ic("MagnifyingGlass"), "Search", self)
         search_action.triggered.connect(lambda: self._on_navigation_changed('jobs'))
         toolbar.addAction(search_action)
-        stop_action = QAction("Cancel Search", self)
+        stop_action = QAction(_ic("XMark"), "Cancel Search", self)
         stop_action.triggered.connect(lambda: self._search_worker.stop() if self._search_worker else None)
         toolbar.addAction(stop_action)
 
         toolbar.addSeparator()
 
-        cv_action = QAction("CV Optimizer", self)
+        cv_action = QAction(_ic("DocumentText"), "CV Optimizer", self)
         cv_action.triggered.connect(self._open_cv_optimizer)
         toolbar.addAction(cv_action)
 
-        tracker_action = QAction("Applications", self)
+        tracker_action = QAction(_ic("Briefcase"), "Applications", self)
         tracker_action.triggered.connect(self._open_application_tracker)
         toolbar.addAction(tracker_action)
 
-        connect_action = QAction("Connect Accounts", self)
+        connect_action = QAction(_ic("Link"), "Connect Accounts", self)
         connect_action.triggered.connect(self._open_connect_accounts)
         toolbar.addAction(connect_action)
 
@@ -2307,7 +2312,9 @@ class MainWindow(QMainWindow):
         expanded = not getattr(self, '_results_expanded', False)
         self._results_expanded = expanded
         self._search_widget.setVisible(not expanded)
-        self._expand_btn.setText("\u2921 Edit search" if expanded else "\u2922 Expand")
+        self._expand_btn.setText("  Edit search" if expanded else "  Expand")
+        self._expand_btn.setIcon(icons.icon("ArrowsPointingIn" if expanded else "ArrowsPointingOut",
+                                            Theme.get_colors().text_secondary, 18, 1.7))
         self._expand_btn.setToolTip("Show the search form again" if expanded
                                     else "Hide the search form so the results fill the page")
 
@@ -2609,7 +2616,9 @@ class MainWindow(QMainWindow):
     def _update_saved_button(self):
         total = len(self._saved_store.items)
         active = sum(1 for s in self._saved_store.items if s.enabled)
-        self._saved_btn.setText(f"\u23f0  Saved ({active}/{total})" if total else "\u23f0  Saved searches")
+        self._saved_btn.setText(f"  Saved ({active}/{total})" if total else "  Saved searches")
+        self._saved_btn.setIcon(icons.icon("Clock", Theme.get_colors().text_primary, 18, 1.7))
+        self._saved_btn.setIconSize(QSize(18, 18))
 
     def _start_alert_scheduler(self):
         self._alert_timer = QTimer(self)
