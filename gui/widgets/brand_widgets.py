@@ -12,7 +12,7 @@ import math
 import time
 from typing import List, Optional, Tuple
 
-from PyQt6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QVariantAnimation
+from PyQt6.QtCore import QEvent, QObject, QPoint, QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import (
     QPixmap,
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen
@@ -447,3 +447,52 @@ class OrbitHero(QWidget):
             p.restore()
             on_screen = QRectF(px - width * scale / 2, py - height * scale / 2, width * scale, height * scale)
             self._hit.append((on_screen, i))
+
+
+# ------------------------------------------------------------------ tooltips
+class _TipPopup(QLabel):
+    def __init__(self):
+        super().__init__(None, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setWordWrap(True)
+        self.setMaximumWidth(360)
+        self.setStyleSheet("QLabel { background-color: #1a1a1a; color: #ffffff; border: 1px solid #000000; "
+                           "border-radius: 8px; padding: 7px 11px; font-size: 12px; }")
+
+
+class TooltipFilter(QObject):
+    """Draws every tooltip itself (dark box, white text) so it is readable regardless of the OS tooltip theme."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._popup = _TipPopup()
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._popup.hide)
+
+    def eventFilter(self, obj, event):
+        try:
+            return self._filter(obj, event)
+        except RuntimeError:                              # popup already destroyed at shutdown
+            return False
+
+    def _filter(self, obj, event):
+        kind = event.type()
+        if kind == QEvent.Type.ToolTip:
+            text = obj.toolTip() if hasattr(obj, "toolTip") else ""
+            if text:
+                self._popup.setText(text)
+                self._popup.adjustSize()
+                pos = event.globalPos() + QPoint(12, 18)
+                self._popup.move(pos)
+                self._popup.show()
+                self._popup.raise_()
+                self._timer.start(7000)
+            else:
+                self._popup.hide()
+            return True                                   # swallow the native tooltip
+        if kind in (QEvent.Type.Leave, QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress, QEvent.Type.Wheel,
+                    QEvent.Type.WindowDeactivate):
+            self._popup.hide()
+        return False

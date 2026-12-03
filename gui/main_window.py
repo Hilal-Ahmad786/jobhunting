@@ -3176,6 +3176,9 @@ def create_application() -> QApplication:
     pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#ffffff"))
     app.setPalette(pal)
     QToolTip.setPalette(pal)
+    from gui.widgets.brand_widgets import TooltipFilter
+    app._tooltip_filter = TooltipFilter(app)
+    app.installEventFilter(app._tooltip_filter)
 
     return app
 
