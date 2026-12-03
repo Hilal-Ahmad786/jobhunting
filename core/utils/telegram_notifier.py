@@ -76,7 +76,7 @@ def detect_chat_id(token: str = None) -> Tuple[Optional[str], str]:
     return None, "No messages found. Open your bot in Telegram, press Start / send it any message, then try again."
 
 
-def _job_line(index: int, job: Dict) -> str:
+def _job_line(index: int, job: Dict, score: Optional[int] = None) -> str:
     company = job.get("company", {})
     company = company.get("name", "") if isinstance(company, dict) else str(company or "")
     location = job.get("location", {})
@@ -85,15 +85,23 @@ def _job_line(index: int, job: Dict) -> str:
     title = html.escape(job.get("title", "Untitled"))
     url = html.escape(job.get("url", ""), quote=True)
     head = f'{index}. <a href="{url}">{title}</a>' if url else f"{index}. {title}"
-    meta = " · ".join(html.escape(p) for p in (company, place, job.get("source", "")) if p)
+    if score is not None:
+        badge = "\U0001F7E2" if score >= 70 else "\U0001F7E1" if score >= 50 else "\u26AA"
+        head += f"  {badge} <b>{score}%</b>"
+    meta = " \u00b7 ".join(html.escape(p) for p in (company, place, job.get("source", "")) if p)
     return f"{head}\n    {meta}" if meta else head
 
 
-def format_new_jobs(search_name: str, jobs: List[Dict], max_items: int = 10) -> str:
+def format_new_jobs(search_name: str, jobs: List[Dict], scores: Optional[Dict[str, int]] = None,
+                    max_items: int = 10) -> str:
+    """`scores` maps job key (url) -> match percent; jobs should already be sorted best-first."""
     count = len(jobs)
-    lines = [f"\U0001F514 <b>{count} new job{'s' if count != 1 else ''}</b> — <i>{html.escape(search_name)}</i>", ""]
+    lines = [f"\U0001F514 <b>{count} new job{'s' if count != 1 else ''}</b> \u2014 <i>{html.escape(search_name)}</i>", ""]
     for i, job in enumerate(jobs[:max_items], start=1):
-        lines.append(_job_line(i, job))
+        key = (job.get("url") or "").split("#")[0].strip() or None
+        lines.append(_job_line(i, job, (scores or {}).get(key) if scores else None))
     if count > max_items:
-        lines.append(f"\n…and {count - max_items} more in the app.")
+        lines.append(f"\n\u2026and {count - max_items} more in the app.")
+    if scores:
+        lines.append("\nReview and decide in the app \u2192 <b>Review Inbox</b>.")
     return "\n".join(lines)[:MAX_MESSAGE]

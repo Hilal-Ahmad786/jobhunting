@@ -69,8 +69,21 @@ class NavButton(QPushButton):
             lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         row.addWidget(self._icon_label)
         row.addWidget(self._text_label, 1)
+        self._badge = QLabel("")
+        self._badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self._badge.setStyleSheet(
+            "background: #6467f2; color: white; border-radius: 9px; padding: 1px 7px; "
+            "font-size: 11px; font-weight: 700;")
+        self._badge.setFixedHeight(18)
+        self._badge.setVisible(False)
+        row.addWidget(self._badge)
 
         self._update_style()
+
+    def set_badge(self, count: int):
+        self._badge.setText(str(count) if count < 100 else "99+")
+        self._badge.setVisible(count > 0)
 
     def set_active(self, active: bool):
         """Set active state"""
@@ -681,6 +694,7 @@ class Sidebar(QWidget):
         nav_items = [
             ('dashboard', 'Dashboard', '◉'),
             ('jobs', 'Job Search', '⌕'),
+            ('inbox', 'Review Inbox', '✓'),
             ('applications', 'Applications', '◫'),
             ('analytics', 'Analytics', '◔'),
             ('cv', 'CV Optimizer', '✦'),
@@ -807,5 +821,6 @@ class Sidebar(QWidget):
 
     def update_badge(self, section: str, count: int):
         """Update badge count for a section"""
-        # Could add badge indicators to nav buttons
-        pass
+        button = self._nav_buttons.get(section)
+        if button is not None:
+            button.set_badge(count)

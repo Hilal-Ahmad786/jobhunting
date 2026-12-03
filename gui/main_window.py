@@ -24,8 +24,12 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from core.utils import telegram_notifier
+from core.utils.inbox_store import InboxStore
+from core.utils.search_history import SearchHistory
+from core.utils.job_matcher import Matcher, MatchProfile, _age_days
 from core.utils.saved_searches import SavedSearchStore, SeenStore, scheduled_sources
 from gui.widgets.flow_layout import FlowLayout
+from gui.widgets.inbox_page import InboxPage
 from gui.widgets.results_view import JobTableWidget, ResultsView, ResultsWindow
 from typing import Optional, List, Dict, Any
 
@@ -162,6 +166,13 @@ class MainWindow(QMainWindow):
         self._new_urls = set()
         self._alert_worker = None
         self._alert_search = None
+        self._match_profile = MatchProfile.load()
+        self._matcher = None
+        self._score_cache = {}
+        self._inbox_store = InboxStore()
+        self._history = SearchHistory()
+        self._current_search_id = None
+        self._inbox_refresh_pending = False
         self._tasks = set()
         self._mobile_companion = None
 
@@ -187,6 +198,8 @@ class MainWindow(QMainWindow):
         # Load saved state
         self._load_state()
         self._start_alert_scheduler()
+        self._schedule_inbox_refresh()
+        self._refresh_search_options()
         self._update_stats()
         self._refresh_analytics()
 
@@ -277,6 +290,19 @@ class MainWindow(QMainWindow):
         # Follow-ups view (index 7)
         followups_page = self._create_followups_page()
         self._stack.addWidget(self._scrollable(followups_page))
+
+        # Review Inbox view (index 8)
+        self._inbox = InboxPage()
+        self._inbox.set_min_score(self._match_profile.min_score)
+        self._inbox.approve_requested.connect(self._inbox_approve)
+        self._inbox.skip_requested.connect(self._inbox_skip)
+        self._inbox.save_requested.connect(self._inbox_save)
+        self._inbox.open_requested.connect(self._inbox_open)
+        self._inbox.prepare_cv_requested.connect(self._on_optimize_cv_for_job)
+        self._inbox.undo_requested.connect(self._inbox_undo)
+        self._inbox.settings_requested.connect(self._open_match_settings)
+        self._inbox.min_score_changed.connect(self._inbox_min_changed)
+        self._stack.addWidget(self._scrollable(self._inbox))
 
         content_layout.addWidget(self._stack)
         main_layout.addWidget(content_widget, 1)
@@ -2251,6 +2277,7 @@ class MainWindow(QMainWindow):
             'pipeline': 5,
             'interview': 6,
             'followups': 7,
+            'inbox': 8,
         }
         index = section_map.get(section, 1)
         self._stack.setCurrentIndex(index)
@@ -2261,6 +2288,8 @@ class MainWindow(QMainWindow):
             self._refresh_followups()
         elif section == 'pipeline':
             self._refresh_pipeline_stats()
+        elif section == 'inbox':
+            self._refresh_inbox()
 
     def _start_search(self, query: Dict):
         """Start job search"""
@@ -2280,6 +2309,9 @@ class MainWindow(QMainWindow):
             self._on_search_error('Select at least one job source.')
             return
 
+        label = (query.get('keywords') or 'All jobs') + (f" \u00b7 {query['location']}" if query.get('location') else "")
+        self._current_search_id = self._history.begin(label)
+        self._refresh_search_options(select_latest=True)      # a new search starts as a clean list that fills up
         self._search_worker = SearchWorker(query, scrapers, self.db_manager)
         self._search_worker.progress.connect(self._on_search_progress)
         self._search_worker.job_found.connect(self._on_job_found)
@@ -2316,6 +2348,9 @@ class MainWindow(QMainWindow):
         if windows is None:
             windows = self._results_windows = []
         window = ResultsWindow(self._jobs, self._user_profile.get('skills'))
+        window.view.set_search_options(
+            [(f"{r.label}  \u00b7  {r.when()}  ({len(r.keys)})", self._history.keys_for(r.id))
+             for r in self._history.records], self._jobs_table._search.currentIndex())
         window.apply_clicked.connect(self._on_apply_job)
         window.bookmark_clicked.connect(self._on_bookmark_job)
         window.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
@@ -2324,9 +2359,109 @@ class MainWindow(QMainWindow):
         window.show()
         window.raise_()
 
+    def _refresh_search_options(self, select_latest: bool = False):
+        """Fill the 'Search' dropdown (latest first) in the page and any pop-out windows."""
+        options = [(f"{r.label}  \u00b7  {r.when()}  ({len(r.keys)})", self._history.keys_for(r.id))
+                   for r in self._history.records]
+        self._jobs_table.set_search_options(options, 1 if (select_latest and options) else None)
+        for window in getattr(self, '_results_windows', []):
+            window.view.set_search_options(options)
+
     def _sync_results_windows(self):
         for window in getattr(self, '_results_windows', []):
             window.sync(self._jobs)
+
+    # ------------------------------------------------------------------ review inbox
+    def _get_matcher(self) -> Matcher:
+        if self._matcher is None:
+            self._matcher = Matcher(self._match_profile, self._user_profile.get('skills'))
+            self._score_cache = {}
+        return self._matcher
+
+    def _schedule_inbox_refresh(self):
+        """Coalesce bursts of new jobs into one refresh."""
+        if not self._inbox_refresh_pending:
+            self._inbox_refresh_pending = True
+            QTimer.singleShot(400, self._refresh_inbox)
+
+    def _refresh_inbox(self):
+        self._inbox_refresh_pending = False
+        matcher, profile = self._get_matcher(), self._match_profile
+        items, hidden = [], 0
+        for job in self._jobs:
+            if self._inbox_store.status(job):
+                continue
+            age = _age_days(job)
+            if age is not None and age > profile.max_age_days:
+                hidden += 1
+                continue
+            key = SeenStore.key(job)
+            result = self._score_cache.get(key)
+            if result is None:
+                result = self._score_cache[key] = matcher.score(job)
+            if result.score < profile.min_score:
+                hidden += 1
+                continue
+            items.append((job, result))
+        items.sort(key=lambda pair: -pair[1].score)
+        hint = (f"{hidden} lower-scoring or older jobs are hidden (min match {profile.min_score}%). "
+                "Change this in Match settings." if hidden else "")
+        self._inbox.set_user_skills(self._user_profile.get('skills', []))
+        self._inbox.set_items(items, hint)
+        self._sidebar.update_badge('inbox', len(items))
+
+    def _inbox_decided(self, job: Dict, status: str, message: str, reason: str = ""):
+        self._inbox_store.decide(job, status, reason)
+        self._inbox.remove_job(job)
+        self._sidebar.update_badge('inbox', self._inbox.count())
+        self._status_label.setText(message)
+
+    def _inbox_approve(self, job: Dict):
+        added = self._add_draft_application(job)
+        import webbrowser
+        if job.get('url'):
+            webbrowser.open(job['url'])
+        self._inbox_decided(job, 'approved',
+                            f"Approved \u201c{job.get('title', '')}\u201d \u2013 "
+                            + ("added to Applications as a draft; the posting is open in your browser."
+                               if added else "already in Applications; the posting is open in your browser."))
+
+    def _inbox_skip(self, job: Dict, reason: str):
+        self._inbox_decided(job, 'skipped', f"Skipped \u201c{job.get('title', '')}\u201d", reason)
+
+    def _inbox_save(self, job: Dict):
+        job['is_bookmarked'] = True
+        self._on_bookmark_job(job)
+        self._inbox_decided(job, 'saved', f"Saved \u201c{job.get('title', '')}\u201d for later")
+
+    def _inbox_open(self, job: Dict):
+        import webbrowser
+        if job.get('url'):
+            webbrowser.open(job['url'])
+
+    def _inbox_undo(self):
+        if self._inbox_store.undo() is None:
+            self._status_label.setText("Nothing to undo")
+            return
+        self._status_label.setText("Last decision undone (any draft application it created is kept)")
+        self._refresh_inbox()
+
+    def _inbox_min_changed(self, value: int):
+        self._match_profile.min_score = value
+        self._match_profile.save()
+        self._refresh_inbox()
+
+    def _open_match_settings(self):
+        from gui.dialogs.match_settings_dialog import MatchSettingsDialog
+        dialog = MatchSettingsDialog(self._match_profile, self)
+        dialog.saved.connect(self._on_match_settings_saved)
+        dialog.exec()
+
+    def _on_match_settings_saved(self, profile):
+        self._match_profile = profile
+        self._matcher = None
+        self._score_cache = {}
+        self._refresh_inbox()
 
     # ------------------------------------------------------------------ saved searches / alerts
     def _update_saved_button(self):
@@ -2424,6 +2559,11 @@ class MainWindow(QMainWindow):
         search.last_new = 0 if first_run else len(new_jobs)
         self._saved_store.save()
 
+        if first_run or new_jobs:
+            rid = self._history.begin(f"\u23f0 {search.name}", "alert")
+            for job in (jobs if first_run else new_jobs):
+                self._history.add(rid, job)
+            self._history.finish(rid)
         known = {j.get('url') for j in self._jobs}
         for job in (jobs if first_run else new_jobs):
             if job.get('url') not in known:
@@ -2436,6 +2576,7 @@ class MainWindow(QMainWindow):
         self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
         self._sync_results_windows()
         self._update_stats()
+        self._schedule_inbox_refresh()
 
         if first_run:
             self._status_label.setText(f"\u201c{search.name}\u201d is active: {len(jobs)} current matches recorded.")
@@ -2444,7 +2585,11 @@ class MainWindow(QMainWindow):
                          "Saved search active", f"{search.name}: watching {len(jobs)} current matches")
         elif new_jobs:
             self._status_label.setText(f"{len(new_jobs)} new jobs for \u201c{search.name}\u201d")
-            self._notify(telegram_notifier.format_new_jobs(search.name, new_jobs),
+            matcher = self._get_matcher()
+            scored = sorted(((matcher.score(j).score, j) for j in new_jobs), key=lambda t: -t[0])
+            new_jobs = [j for _s, j in scored]
+            scores = {SeenStore.key(j): sc for sc, j in scored}
+            self._notify(telegram_notifier.format_new_jobs(search.name, new_jobs, scores),
                          f"{len(new_jobs)} new jobs", f"{search.name}: {new_jobs[0].get('title', '')}"
                          + (f" and {len(new_jobs) - 1} more" if len(new_jobs) > 1 else ""))
         else:
@@ -2473,12 +2618,17 @@ class MainWindow(QMainWindow):
 
     def _on_job_found(self, job: Dict):
         """Handle job found during search"""
+        if self._current_search_id:
+            self._history.add(self._current_search_id, job)     # even if an earlier search already found it
         if any(existing.get('url') == job.get('url') for existing in self._jobs):
+            if self._current_search_id:
+                self._jobs_table.table.refresh_view()
             return
         self._jobs.append(job)
         self._jobs_table.add_job(job)
         self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
         self._sync_results_windows()
+        self._schedule_inbox_refresh()
 
     def _on_search_completed(self, jobs: List[Dict]):
         """Handle search completed"""
@@ -2489,6 +2639,12 @@ class MainWindow(QMainWindow):
         self._status_label.setText(f"{state}: {len(jobs)} jobs; {len(errors)} provider issues")
         self._status_label.setToolTip("\n".join(errors))
         self._sidebar.set_scraping_status('success', f'Found {len(jobs)} jobs')
+        if self._current_search_id:
+            self._history.finish(self._current_search_id)
+            self._refresh_search_options(select_latest=True)
+            self._status_label.setText(
+                f"{state}: {len(jobs)} jobs \u2013 showing this search only. "
+                f"Use the \u201cSearch\u201d dropdown above the table to see all results or an earlier search.")
 
         self._update_stats()
         self._refresh_analytics()
@@ -2518,30 +2674,36 @@ class MainWindow(QMainWindow):
         if url:
             webbrowser.open(url)
 
+    def _add_draft_application(self, job: Dict) -> bool:
+        """Add the job to Applications as a draft; False if it's already tracked."""
+        company = job.get('company', {})
+        company = company.get('name', 'Unknown') if isinstance(company, dict) else str(company or 'Unknown')
+        for app in self._applications:
+            same_id = job.get('id') is not None and app.get('job_id') == job.get('id')
+            same_text = (app.get('job_title') == job.get('title') and app.get('company') == company)
+            if same_id or same_text:
+                return False
+        self._applications.append({
+            'id': max((a.get('id', 0) for a in self._applications), default=0) + 1,
+            'job_id': job.get('id'),
+            'job_title': job.get('title'),
+            'company': company,
+            'status': 'draft',
+            'applied_date': None,
+            'timeline': [],
+            'notes': '',
+        })
+        self._persist_applications()
+        self._update_stats()
+        return True
+
     def _on_apply_job(self, job: Dict):
-        """Handle apply button click"""
+        """Open the posting; track it as a draft (opening a page is not proof of applying)."""
         import webbrowser
         url = job.get('url')
         if url:
             webbrowser.open(url)
-
-            # Opening a posting is not evidence that an application was submitted.
-            if any(a.get('job_id') == job.get('id') for a in self._applications):
-                return
-            # Add to applications
-            application = {
-                'id': max((a.get('id', 0) for a in self._applications), default=0) + 1,
-                'job_id': job.get('id'),
-                'job_title': job.get('title'),
-                'company': job.get('company', {}).get('name', 'Unknown') if isinstance(job.get('company'), dict) else str(job.get('company', 'Unknown')),
-                'status': 'draft',
-                'applied_date': None,
-                'timeline': [],
-                'notes': ''
-            }
-            self._applications.append(application)
-            self._persist_applications()
-            self._update_stats()
+            self._add_draft_application(job)
 
     def _on_bookmark_job(self, job: Dict):
         """Handle bookmark toggle"""
@@ -2656,6 +2818,9 @@ class MainWindow(QMainWindow):
         self.job_evaluator = None
         self._sidebar.set_user_data(profile)
         self._job_details.set_user_skills(profile.get('skills', []))
+        self._matcher = None
+        self._score_cache = {}
+        self._schedule_inbox_refresh()
         self._status_label.setText("Profile saved")
 
     def _open_cv_optimizer(self):

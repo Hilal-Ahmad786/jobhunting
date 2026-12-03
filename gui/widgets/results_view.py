@@ -48,6 +48,13 @@ def _build_blob(job: Dict) -> str:
     ]))
 
 
+def _job_key(job: Dict) -> str:
+    url = (job.get('url') or '').split('#')[0].strip()
+    if url:
+        return url
+    return f"{job.get('title', '')}|{_company_name(job)}".lower()
+
+
 SORTS: Dict[str, Optional[Callable]] = {
     "Relevance": None,
     "Newest first": (lambda j: str(j.get('posted_date') or ''), True),
@@ -79,6 +86,7 @@ class JobTableWidget(QTableWidget):
         self._type = ""
         self._remote_only = False
         self._new_only = False
+        self._search_keys: Optional[set] = None     # None = all searches
         self._new_urls: set = set()
         self._sort = "Relevance"
         self._blobs: Dict[int, str] = {}     # id(job) -> searchable text (kept out of the job dicts)
@@ -142,6 +150,11 @@ class JobTableWidget(QTableWidget):
     def new_count(self) -> int:
         return sum(1 for j in self._all if j.get('url') in self._new_urls)
 
+    def set_search_keys(self, keys: Optional[set]):
+        """Restrict the view to jobs found by one search (None = show all)."""
+        self._search_keys = keys          # kept by reference: a running search keeps adding to it
+        self.refresh_view()
+
     def set_filters(self, text: str = None, source: str = None, job_type: str = None,
                     remote_only: bool = None, sort: str = None, new_only: bool = None):
         if text is not None:
@@ -166,6 +179,8 @@ class JobTableWidget(QTableWidget):
         if self._remote_only and not _is_remote(job):
             return False
         if self._new_only and job.get('url') not in self._new_urls:
+            return False
+        if self._search_keys is not None and _job_key(job) not in self._search_keys:
             return False
         if self._text:
             blob = self._blobs.get(id(job))
@@ -234,6 +249,22 @@ class ResultsView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
+        self._search = QComboBox()
+        self._search.setStyleSheet(StyleSheets.get_combobox_style() +
+                                   "QComboBox { padding: 5px 10px; padding-right: 28px; min-height: 22px; font-size: 12px; }")
+        self._search.setFixedHeight(36)
+        self._search.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._search.setToolTip("Show jobs from one search only")
+        self._search_sets: list = []
+        self._search.addItem("All results")
+        search_row = QHBoxLayout()
+        search_row.setSpacing(8)
+        search_label = QLabel("Search")
+        search_label.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px; font-weight: 600; background: transparent;")
+        search_row.addWidget(search_label)
+        search_row.addWidget(self._search, 1)
+        layout.addLayout(search_row)
+
         self._filter = QLineEdit()
         self._filter.setPlaceholderText("Filter results\u2026  (title, company, place, keyword)")
         self._filter.setClearButtonEnabled(True)
@@ -297,6 +328,7 @@ class ResultsView(QWidget):
         self._type.currentIndexChanged.connect(lambda _i: self.table.set_filters(job_type=self._type.currentData() or ""))
         self._remote.toggled.connect(lambda on: self.table.set_filters(remote_only=on))
         self._new.toggled.connect(lambda on: self.table.set_filters(new_only=on))
+        self._search.currentIndexChanged.connect(self._on_search_choice)
         self._sort.currentTextChanged.connect(lambda s: self.table.set_filters(sort=s))
 
     # --- table-compatible API (the page code used these on the old table)
@@ -318,7 +350,31 @@ class ResultsView(QWidget):
     def set_new_urls(self, urls):
         self.table.set_new_urls(urls)
 
+    def set_search_options(self, options, select_index: Optional[int] = None):
+        """options: list of (label, live_set_of_job_keys). Combo index 0 is always 'All results'."""
+        current = self._search.currentIndex()
+        self._search.blockSignals(True)
+        self._search.clear()
+        self._search.addItem("All results")
+        self._search_sets = []
+        for label, keys in options:
+            self._search.addItem(label)
+            self._search_sets.append(keys)
+        index = select_index if select_index is not None else (current if current < self._search.count() else 0)
+        self._search.setCurrentIndex(index)
+        self._search.blockSignals(False)
+        self._apply_search_choice()
+
+    def _apply_search_choice(self):
+        index = self._search.currentIndex()
+        self.table.set_search_keys(None if index <= 0 or index > len(self._search_sets)
+                                   else self._search_sets[index - 1])
+
+    def _on_search_choice(self, _index: int):
+        self._apply_search_choice()
+
     def clear_filters(self):
+        self._search.setCurrentIndex(0)
         self._filter.clear()
         self._source.setCurrentIndex(0)
         self._type.setCurrentIndex(0)

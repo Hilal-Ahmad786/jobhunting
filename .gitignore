@@ -20,3 +20,6 @@ data/browser_connections.json
 # Saved searches and alert memory (personal)
 data/saved_searches.json
 data/seen_jobs.json
+data/inbox_decisions.json
+data/match_profile.json
+data/search_history.json
