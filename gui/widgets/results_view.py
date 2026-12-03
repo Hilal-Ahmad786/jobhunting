@@ -78,6 +78,8 @@ class JobTableWidget(QTableWidget):
         self._source = ""
         self._type = ""
         self._remote_only = False
+        self._new_only = False
+        self._new_urls: set = set()
         self._sort = "Relevance"
         self._blobs: Dict[int, str] = {}     # id(job) -> searchable text (kept out of the job dicts)
 
@@ -132,8 +134,16 @@ class JobTableWidget(QTableWidget):
         return sorted({str(j.get('job_type', '')) for j in self._all if j.get('job_type')})
 
     # --- view controls
+    def set_new_urls(self, urls):
+        """URLs to flag as NEW (from saved-search alerts)."""
+        self._new_urls = set(urls)
+        self.refresh_view()
+
+    def new_count(self) -> int:
+        return sum(1 for j in self._all if j.get('url') in self._new_urls)
+
     def set_filters(self, text: str = None, source: str = None, job_type: str = None,
-                    remote_only: bool = None, sort: str = None):
+                    remote_only: bool = None, sort: str = None, new_only: bool = None):
         if text is not None:
             self._text = normalize(text)
         if source is not None:
@@ -144,6 +154,8 @@ class JobTableWidget(QTableWidget):
             self._remote_only = remote_only
         if sort is not None:
             self._sort = sort
+        if new_only is not None:
+            self._new_only = new_only
         self.refresh_view()
 
     def _passes(self, job: Dict) -> bool:
@@ -152,6 +164,8 @@ class JobTableWidget(QTableWidget):
         if self._type and str(job.get('job_type', '')) != self._type:
             return False
         if self._remote_only and not _is_remote(job):
+            return False
+        if self._new_only and job.get('url') not in self._new_urls:
             return False
         if self._text:
             blob = self._blobs.get(id(job))
@@ -184,7 +198,10 @@ class JobTableWidget(QTableWidget):
                 sal = 'Not specified'
             posted = job.get('posted_date')
             posted_str = (posted.strftime('%Y-%m-%d') if hasattr(posted, 'strftime') else str(posted)[:10]) if posted else '--'
-            values = [job.get('title', 'Unknown'), _company_name(job), _location_text(job), sal,
+            title = job.get('title', 'Unknown')
+            if job.get('url') in self._new_urls:
+                title = "\u25cf NEW  " + title
+            values = [title, _company_name(job), _location_text(job), sal,
                       job.get('source', 'Unknown'), posted_str]
             for col, value in enumerate(values):
                 item = QTableWidgetItem(value)
@@ -240,6 +257,9 @@ class ResultsView(QWidget):
         self._type.addItem("All types", "")
         for name in SORTS:
             self._sort.addItem(name)
+        self._new = QCheckBox("New")
+        self._new.setToolTip("Show only jobs found by your saved searches since you last looked")
+        self._new.setStyleSheet(StyleSheets.get_checkbox_style())
         self._remote = QCheckBox("Remote")
         self._remote.setToolTip("Show remote jobs only")
         self._remote.setStyleSheet(StyleSheets.get_checkbox_style())
@@ -249,12 +269,17 @@ class ResultsView(QWidget):
         bar.addWidget(self._source, 1)
         bar.addWidget(self._type, 1)
         bar.addWidget(self._sort, 1)
-        bar.addWidget(self._remote)
         layout.addLayout(bar)
 
         self._count = QLabel("")
         self._count.setStyleSheet(f"color: {c.text_muted}; font-size: 12px; background: transparent;")
-        layout.addWidget(self._count)
+        info_row = QHBoxLayout()
+        info_row.setSpacing(14)
+        info_row.addWidget(self._remote)
+        info_row.addWidget(self._new)
+        info_row.addStretch()
+        info_row.addWidget(self._count)
+        layout.addLayout(info_row)
 
         self.table = JobTableWidget()
         self.table.setStyleSheet(self.table.styleSheet() + f"""
@@ -271,6 +296,7 @@ class ResultsView(QWidget):
         self._source.currentIndexChanged.connect(lambda _i: self.table.set_filters(source=self._source.currentData() or ""))
         self._type.currentIndexChanged.connect(lambda _i: self.table.set_filters(job_type=self._type.currentData() or ""))
         self._remote.toggled.connect(lambda on: self.table.set_filters(remote_only=on))
+        self._new.toggled.connect(lambda on: self.table.set_filters(new_only=on))
         self._sort.currentTextChanged.connect(lambda s: self.table.set_filters(sort=s))
 
     # --- table-compatible API (the page code used these on the old table)
@@ -289,11 +315,15 @@ class ResultsView(QWidget):
     def set_filter_text(self, text: str):
         self._filter.setText(text)
 
+    def set_new_urls(self, urls):
+        self.table.set_new_urls(urls)
+
     def clear_filters(self):
         self._filter.clear()
         self._source.setCurrentIndex(0)
         self._type.setCurrentIndex(0)
         self._remote.setChecked(False)
+        self._new.setChecked(False)
         self._sort.setCurrentIndex(0)
 
     # --- internals
@@ -301,7 +331,9 @@ class ResultsView(QWidget):
         self._refresh_combo(self._source, self.table.sources(), "All sources", lambda v: v)
         self._refresh_combo(self._type, self.table.types(), "All types", lambda v: TYPE_LABELS.get(v, v.title()))
         filtered = shown != total
-        self._count.setText(f"Showing {shown} of {total} jobs" if filtered else f"{total} jobs")
+        new = self.table.new_count()
+        base = f"{shown} of {total} jobs" if filtered else f"{total} jobs"
+        self._count.setText(f"{base}  \u00b7  {new} new" if new else base)
 
     @staticmethod
     def _refresh_combo(combo: QComboBox, values: List[str], all_label: str, label_for):

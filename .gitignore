@@ -16,3 +16,7 @@ data/preferences.tmp
 # Logged-in browser session (contains login cookies - never commit)
 data/browser_profile/
 data/browser_connections.json
+
+# Saved searches and alert memory (personal)
+data/saved_searches.json
+data/seen_jobs.json

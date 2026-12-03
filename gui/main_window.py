@@ -23,6 +23,8 @@ from PyQt6.QtWidgets import (
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
+from core.utils import telegram_notifier
+from core.utils.saved_searches import SavedSearchStore, SeenStore, scheduled_sources
 from gui.widgets.flow_layout import FlowLayout
 from gui.widgets.results_view import JobTableWidget, ResultsView, ResultsWindow
 from typing import Optional, List, Dict, Any
@@ -155,6 +157,11 @@ class MainWindow(QMainWindow):
         self._settings = {}
         self._search_worker = None
         self._followup_entries = []
+        self._saved_store = SavedSearchStore()
+        self._seen_store = SeenStore()
+        self._new_urls = set()
+        self._alert_worker = None
+        self._alert_search = None
         self._tasks = set()
         self._mobile_companion = None
 
@@ -179,6 +186,7 @@ class MainWindow(QMainWindow):
 
         # Load saved state
         self._load_state()
+        self._start_alert_scheduler()
         self._update_stats()
         self._refresh_analytics()
 
@@ -751,6 +759,26 @@ class MainWindow(QMainWindow):
         """)
         connect_btn.clicked.connect(self._open_connect_accounts)
         header_layout.addWidget(connect_btn)
+
+        header_secondary_css = f"""
+            QPushButton {{
+                background: transparent; color: {c.text_primary}; border: 1px solid {c.border_medium};
+                border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600;
+            }}
+            QPushButton:hover {{ border-color: {c.primary}; color: {c.primary}; }}
+        """
+        save_search_btn = QPushButton("\u2606  Save search")
+        save_search_btn.setToolTip("Run this search automatically and alert me about new jobs")
+        save_search_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        save_search_btn.setStyleSheet(header_secondary_css)
+        save_search_btn.clicked.connect(self._save_current_search)
+        header_layout.addWidget(save_search_btn)
+        self._saved_btn = QPushButton("")
+        self._saved_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._saved_btn.setStyleSheet(header_secondary_css)
+        self._saved_btn.clicked.connect(self._open_saved_searches)
+        header_layout.addWidget(self._saved_btn)
+        self._update_saved_button()
 
         # Results count badge
         self._jobs_count_label = QLabel("0 jobs found")
@@ -1966,6 +1994,10 @@ class MainWindow(QMainWindow):
         tracker_action.triggered.connect(self._open_application_tracker)
         tools_menu.addAction(tracker_action)
 
+        saved_action = QAction("Saved Searches...", self)
+        saved_action.triggered.connect(self._open_saved_searches)
+        tools_menu.addAction(saved_action)
+
         accounts_action = QAction("Connect Accounts...", self)
         accounts_action.triggered.connect(self._open_connect_accounts)
         tools_menu.addAction(accounts_action)
@@ -2055,6 +2087,16 @@ class MainWindow(QMainWindow):
 
         self._tray_icon = QSystemTrayIcon(self)
         self._tray_icon.setToolTip("Job Hunter Bot")
+        from PyQt6.QtGui import QColor, QPainter, QPixmap
+        pixmap = QPixmap(64, 64)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(QColor("#6467f2"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(4, 4, 56, 56, 14, 14)
+        painter.end()
+        self._tray_icon.setIcon(QIcon(pixmap))
 
         # Tray menu
         tray_menu = QMenu()
@@ -2286,6 +2328,149 @@ class MainWindow(QMainWindow):
         for window in getattr(self, '_results_windows', []):
             window.sync(self._jobs)
 
+    # ------------------------------------------------------------------ saved searches / alerts
+    def _update_saved_button(self):
+        total = len(self._saved_store.items)
+        active = sum(1 for s in self._saved_store.items if s.enabled)
+        self._saved_btn.setText(f"\u23f0  Saved ({active}/{total})" if total else "\u23f0  Saved searches")
+
+    def _start_alert_scheduler(self):
+        self._alert_timer = QTimer(self)
+        self._alert_timer.setInterval(60_000)
+        self._alert_timer.timeout.connect(self._check_saved_searches)
+        self._alert_timer.start()
+        QTimer.singleShot(20_000, self._check_saved_searches)   # catch up shortly after launch
+
+    def _check_saved_searches(self):
+        """Run the most overdue saved search (one at a time, never during a manual search)."""
+        if self._alert_running() or (self._search_worker and self._search_worker.isRunning()):
+            return
+        due = self._saved_store.due()
+        if due:
+            self._run_saved_search(due[0])
+
+    def _save_current_search(self):
+        query = self._search_widget.get_search_query()
+        if not (query.get('keywords') or '').strip():
+            QMessageBox.information(self, "Save search", "Type what you're looking for first, then save the search.")
+            return
+        if not scheduled_sources(query):
+            QMessageBox.information(
+                self, "Save search",
+                "Select at least one API source (Remotive, Jooble, Arbeitnow, ...) under Filters \u2192 Job Sources.\n"
+                "Scheduled searches don't use browser-login sources.")
+            return
+        default = query['keywords'] + (f" \u00b7 {query['location']}" if query.get('location') else "")
+        name, ok = QInputDialog.getText(self, "Save search", "Name this saved search:", text=default)
+        if not ok or not name.strip():
+            return
+        search = self._saved_store.add(name.strip(), query, 60)
+        self._update_saved_button()
+        self._status_label.setText(f"Saved \u201c{search.name}\u201d \u2013 checking now, then every hour while the app is open.")
+        self._run_saved_search(search)
+
+    def _open_saved_searches(self):
+        from gui.dialogs.saved_searches_dialog import SavedSearchesDialog
+        running = self._alert_search.id if self._alert_running() and self._alert_search else None
+        dialog = SavedSearchesDialog(self._saved_store, self._seen_store, running, self)
+        dialog.run_requested.connect(self._run_saved_search)
+        dialog.exec()
+        self._update_saved_button()
+
+    def _run_saved_search(self, search):
+        if self._alert_running():
+            self._status_label.setText("Another saved search is running; try again in a moment.")
+            return
+        sources = scheduled_sources(search.query)
+        if not sources:
+            search.last_error = "No API sources selected"
+            self._saved_store.save()
+            return
+        self._alert_search = search
+        self._status_label.setText(f"Checking saved search \u201c{search.name}\u201d\u2026")
+        worker = SearchWorker(dict(search.query), sources, self.db_manager)
+        worker.completed.connect(self._on_alert_done)
+        worker.finished.connect(self._on_alert_finished)
+        self._alert_worker = worker
+        worker.start()
+
+    def _alert_running(self) -> bool:
+        return self._alert_worker is not None and self._alert_worker.isRunning()
+
+    def _on_alert_finished(self):
+        """Drop our reference *before* Qt deletes the thread object (a dangling wrapper would raise every tick)."""
+        worker, self._alert_worker = self._alert_worker, None
+        if worker is not None:
+            worker.deleteLater()
+
+    def _on_alert_done(self, jobs: List[Dict]):
+        import time
+        search, worker = self._alert_search, self._alert_worker   # still set: 'completed' precedes 'finished'
+        if search is None:
+            return
+        errors = list(worker.errors) if worker else []
+        search.last_run = time.time()
+        search.last_total = len(jobs)
+        if not jobs:
+            # Don't record a baseline from a failed/empty run, or the next success would alert for everything
+            search.last_new = 0
+            search.last_error = (errors[-1][:140] if errors else "No matches")
+            self._saved_store.save()
+            self._status_label.setText(f"Saved search \u201c{search.name}\u201d: no results"
+                                       + (f" ({len(errors)} source issues)" if errors else ""))
+            return
+        search.last_error = ""
+        new_jobs, first_run = self._seen_store.filter_new(search.id, jobs)
+        search.last_new = 0 if first_run else len(new_jobs)
+        self._saved_store.save()
+
+        known = {j.get('url') for j in self._jobs}
+        for job in (jobs if first_run else new_jobs):
+            if job.get('url') not in known:
+                self._jobs.append(job)
+                self._jobs_table.add_job(job)
+                known.add(job.get('url'))
+        if not first_run:
+            self._new_urls |= {j.get('url') for j in new_jobs}
+            self._jobs_table.set_new_urls(self._new_urls)
+        self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
+        self._sync_results_windows()
+        self._update_stats()
+
+        if first_run:
+            self._status_label.setText(f"\u201c{search.name}\u201d is active: {len(jobs)} current matches recorded.")
+            self._notify(f"\u2705 <b>Saved search active</b>: <i>{search.name}</i>\n"
+                         f"{len(jobs)} current matches recorded. I'll message you when new ones appear.",
+                         "Saved search active", f"{search.name}: watching {len(jobs)} current matches")
+        elif new_jobs:
+            self._status_label.setText(f"{len(new_jobs)} new jobs for \u201c{search.name}\u201d")
+            self._notify(telegram_notifier.format_new_jobs(search.name, new_jobs),
+                         f"{len(new_jobs)} new jobs", f"{search.name}: {new_jobs[0].get('title', '')}"
+                         + (f" and {len(new_jobs) - 1} more" if len(new_jobs) > 1 else ""))
+        else:
+            self._status_label.setText(f"\u201c{search.name}\u201d: no new jobs")
+
+    def _notify(self, telegram_html: str, tray_title: str, tray_text: str):
+        """Telegram if configured (off the UI thread); otherwise (or on failure) a desktop notification."""
+        def desktop():
+            tray = getattr(self, '_tray_icon', None)
+            if tray:
+                tray.showMessage(tray_title, tray_text, QSystemTrayIcon.MessageIcon.Information, 8000)
+
+        if not telegram_notifier.configured():
+            desktop()
+            return
+
+        def done(result):
+            ok, error = result
+            if not ok:
+                self._status_label.setText(f"Telegram alert failed: {error[:100]}")
+                if self._alert_search:
+                    self._alert_search.last_error = f"Telegram: {error[:100]}"
+                    self._saved_store.save()
+                desktop()
+        self._run_task(lambda: telegram_notifier.send_message(telegram_html), done)
+
     def _on_job_found(self, job: Dict):
         """Handle job found during search"""
         if any(existing.get('url') == job.get('url') for existing in self._jobs):
@@ -2319,6 +2504,9 @@ class MainWindow(QMainWindow):
 
     def _on_job_selected(self, job: Dict):
         """Handle job selection"""
+        if job.get('url') in self._new_urls:
+            self._new_urls.discard(job.get('url'))
+            self._jobs_table.set_new_urls(self._new_urls)
         self._job_details.set_job(job)
         if self._user_profile.get('skills'):
             self._job_details.set_user_skills(self._user_profile['skills'])
@@ -2441,6 +2629,11 @@ class MainWindow(QMainWindow):
                                      ('adzuna_app_key', 'ADZUNA_APP_KEY')):
             if api_keys.get(setting_id):
                 os.environ[env_name] = api_keys[setting_id]
+        for setting_id, env_name in (('telegram_token', 'TELEGRAM_BOT_TOKEN'), ('telegram_chat_id', 'TELEGRAM_CHAT_ID')):
+            if api_keys.get(setting_id):
+                os.environ[env_name] = api_keys[setting_id]
+            else:
+                os.environ.pop(env_name, None) if setting_id in api_keys else None
         from gui.widgets.advanced_search_widget import AdvancedSearchWidget
         search_widget = self.findChild(AdvancedSearchWidget)
         if search_widget:

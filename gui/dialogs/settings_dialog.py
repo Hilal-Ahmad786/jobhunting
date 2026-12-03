@@ -224,6 +224,8 @@ class SettingsDialog(BaseDialog):
                 'jooble': '',
                 'adzuna_app_id': '',
                 'adzuna_app_key': '',
+                'telegram_token': '',
+                'telegram_chat_id': '',
             },
             'scraping': {
                 'enabled_scrapers': ['linkedin', 'indeed', 'glassdoor'],
@@ -567,6 +569,50 @@ class SettingsDialog(BaseDialog):
             sources_layout.addWidget(field)
             self._source_key_inputs[key_id] = field
         layout.addWidget(sources_card)
+
+        # Telegram alerts for saved searches
+        tg_card = self._create_settings_card()
+        tg_layout = QVBoxLayout(tg_card)
+        tg_layout.setContentsMargins(20, 20, 20, 20)
+        tg_layout.setSpacing(10)
+        tg_title = QLabel("Telegram alerts")
+        tg_title.setStyleSheet(f"font-size: 16px; font-weight: 600; color: {c.text_primary};")
+        tg_layout.addWidget(tg_title)
+        tg_desc = QLabel(
+            "Get a message when a saved search finds new jobs.\n"
+            "1) In Telegram open @BotFather \u2192 /newbot \u2192 copy the token.\n"
+            "2) Open your new bot and press Start (send it any message).\n"
+            "3) Paste the token here, press Detect chat ID, then Send test.")
+        tg_desc.setWordWrap(True)
+        tg_desc.setStyleSheet(f"color: {c.text_secondary}; font-size: 13px;")
+        tg_layout.addWidget(tg_desc)
+        self._tg_token = QLineEdit()
+        self._tg_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self._tg_token.setPlaceholderText("Bot token  (123456:ABC...)")
+        self._tg_token.setText(self._settings['api_keys'].get('telegram_token', ''))
+        self._tg_token.setStyleSheet(StyleSheets.get_input_style())
+        tg_layout.addWidget(self._tg_token)
+        self._tg_chat = QLineEdit()
+        self._tg_chat.setPlaceholderText("Chat ID  (filled by Detect chat ID)")
+        self._tg_chat.setText(self._settings['api_keys'].get('telegram_chat_id', ''))
+        self._tg_chat.setStyleSheet(StyleSheets.get_input_style())
+        tg_layout.addWidget(self._tg_chat)
+        tg_row = QHBoxLayout()
+        detect_btn = QPushButton("Detect chat ID")
+        detect_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        detect_btn.clicked.connect(self._telegram_detect)
+        test_btn = QPushButton("Send test message")
+        test_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        test_btn.clicked.connect(self._telegram_test)
+        tg_row.addWidget(detect_btn)
+        tg_row.addWidget(test_btn)
+        tg_row.addStretch()
+        tg_layout.addLayout(tg_row)
+        self._tg_status = QLabel("")
+        self._tg_status.setWordWrap(True)
+        self._tg_status.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
+        tg_layout.addWidget(self._tg_status)
+        layout.addWidget(tg_card)
 
         # Integration tip
         tip_label = QLabel("Tip: You can also set the OPENAI_API_KEY environment variable")
@@ -925,6 +971,47 @@ class SettingsDialog(BaseDialog):
         layout.addStretch()
         self._add_page(page)
 
+    def _telegram_run(self, operation, done):
+        from gui.workers import TaskWorker
+        self._tg_status.setText("Working\u2026")
+        worker = TaskWorker(operation, self)
+        worker.completed.connect(done)
+        worker.failed.connect(lambda m: self._tg_status.setText(f"Failed: {m[:160]}"))
+        worker.finished.connect(worker.deleteLater)
+        self._tg_worker = worker
+        worker.start()
+
+    def _telegram_detect(self):
+        token = self._tg_token.text().strip()
+        if not token:
+            self._tg_status.setText("Paste the bot token first.")
+            return
+        from core.utils import telegram_notifier as tg
+
+        def done(result):
+            chat_id, info = result
+            if chat_id:
+                self._tg_chat.setText(chat_id)
+                self._tg_status.setText(f"Found chat with {info}. Now press Send test message.")
+            else:
+                self._tg_status.setText(info)
+        self._telegram_run(lambda: tg.detect_chat_id(token), done)
+
+    def _telegram_test(self):
+        token, chat = self._tg_token.text().strip(), self._tg_chat.text().strip()
+        if not (token and chat):
+            self._tg_status.setText("Enter the token and chat ID first (or press Detect chat ID).")
+            return
+        from core.utils import telegram_notifier as tg
+
+        def done(result):
+            ok, error = result
+            self._tg_status.setText("\u2713 Sent! Check Telegram. Remember to press Save Changes."
+                                    if ok else f"Failed: {error}")
+        self._telegram_run(lambda: tg.send_message(
+            "\u2705 Job Hunter is connected. You'll get alerts here when your saved searches find new jobs.",
+            token, chat), done)
+
     def _validate_openai_key(self):
         key = self._openai_key_input.text().strip()
         if not key:
@@ -1008,6 +1095,8 @@ class SettingsDialog(BaseDialog):
         self._settings['api_keys']['openai'] = self._openai_key_input.text().strip()
         for key_id, field in self._source_key_inputs.items():
             self._settings['api_keys'][key_id] = field.text().strip()
+        self._settings['api_keys']['telegram_token'] = self._tg_token.text().strip()
+        self._settings['api_keys']['telegram_chat_id'] = self._tg_chat.text().strip()
 
         # Scraping
         enabled_scrapers = [
