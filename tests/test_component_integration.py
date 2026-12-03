@@ -78,7 +78,7 @@ def search(app,window):
 def test_http_search_sqlite_ui_and_restart(workspace):
     app,window,_,_=workspace
     search(app,window)
-    assert len(window._jobs)==window._jobs_table.rowCount()==1
+    assert len(window._jobs)==len(window._jobs_table.table.shown_jobs())==1
     job=window._jobs[0]
     assert job['id'] and job['title']=='Python Engineer'
     assert window.db_manager.get_job_by_id(job['id']).salary.min_amount==120000
@@ -89,7 +89,7 @@ def test_http_search_sqlite_ui_and_restart(workspace):
     restored=MainWindow()
     try:
         assert restored._jobs[0]['is_bookmarked']
-        assert restored._jobs_table.rowCount()==1
+        assert len(restored._jobs_table.table.shown_jobs())==1
     finally:
         restored.close()
 
@@ -167,7 +167,7 @@ def test_provider_http_failure_does_not_save_or_display_sample_jobs(workspace):
     state['status']=503
     search(app,window)
     assert window._jobs==[] and window.db_manager.get_jobs()==[]
-    assert window._jobs_table.rowCount()==0
+    assert len(window._jobs_table.table.shown_jobs())==0
     assert window._search_worker.errors
 
 
