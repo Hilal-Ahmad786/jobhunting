@@ -842,6 +842,18 @@ class MainWindow(QMainWindow):
 
         header_layout.addStretch()
 
+        connect_btn = QPushButton("\U0001F517  Connect Accounts")
+        connect_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        connect_btn.setStyleSheet(f"""
+            QPushButton {{
+                background: {c.primary}; color: white; border: none; border-radius: 8px;
+                padding: 8px 14px; font-size: 13px; font-weight: 600;
+            }}
+            QPushButton:hover {{ background: {c.primary_hover}; }}
+        """)
+        connect_btn.clicked.connect(self._open_connect_accounts)
+        header_layout.addWidget(connect_btn)
+
         # Results count badge
         self._jobs_count_label = QLabel("0 jobs found")
         self._jobs_count_label.setStyleSheet(f"""
@@ -2133,6 +2145,10 @@ class MainWindow(QMainWindow):
         tracker_action = QAction("Applications", self)
         tracker_action.triggered.connect(self._open_application_tracker)
         toolbar.addAction(tracker_action)
+
+        connect_action = QAction("Connect Accounts", self)
+        connect_action.triggered.connect(self._open_connect_accounts)
+        toolbar.addAction(connect_action)
 
     def _setup_status_bar(self):
         """Setup status bar"""
