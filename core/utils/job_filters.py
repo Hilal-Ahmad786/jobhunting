@@ -7,8 +7,34 @@ def is_sample(job):
     return any(metadata.get(k) for k in ('sample', 'sample_data', 'is_sample', 'demo')) or 'sample-' in job.url or 'example.com' in job.url
 
 
+def _location_text(job):
+    loc = job.location
+    parts = [getattr(loc, 'city', None), getattr(loc, 'state', None), getattr(loc, 'country', None)]
+    extra = (getattr(job, 'extra_data', {}) or {}).get('location_text')
+    return " ".join(p for p in parts + [extra] if p)
+
+
+def location_rejects(job, query):
+    """True when a place was requested and the job isn't there.
+
+    Remote/worldwide jobs only pass when the user asked for remote work or ticked 'Include remote jobs'.
+    Sources used to be trusted to honour the location; remote boards accept 'worldwide' for any place,
+    and some (Arc.dev, Freelancer) ignore it entirely.
+    """
+    from core.utils.location_data import normalize, place_matches
+    place = (query.get('location') or '').strip()
+    if not place or normalize(place).startswith('remote') or query.get('location_type') == 'remote' \
+            or query.get('remote_only'):
+        return False
+    if place_matches(place, _location_text(job)):
+        return False
+    return not (job.location.is_remote and query.get('include_remote'))
+
+
 def matches(job, query):
     if is_sample(job):
+        return False
+    if location_rejects(job, query):
         return False
     location_type = query.get('location_type')
     if (query.get('remote_only') or location_type == 'remote') and not job.location.is_remote:

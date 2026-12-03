@@ -6,6 +6,7 @@ right entries. Inserted text always uses the widely understood English form
 (e.g. "Istanbul, Turkey") so job-board scrapers get a consistent value.
 """
 
+import re
 import unicodedata
 from typing import Dict, List, Tuple
 
@@ -172,3 +173,50 @@ def country_of(text: str):
             if any(normalize(c.split(",")[0]) == key for c in cities):
                 return country
     return None
+
+
+def _country_terms(country: str) -> List[str]:
+    aliases, _cities = COUNTRIES[country]
+    return [normalize(n) for n in [country] + aliases if len(normalize(n)) > 2]
+
+
+def place_terms(query_location: str) -> List[str]:
+    """Normalized strings a job's location must contain to count as 'in' the requested place.
+
+    "Istanbul"           -> ["istanbul"]                (city only)
+    "Istanbul, Turkey"   -> ["istanbul"]                (the city decides; the country alone would match all of Turkey)
+    "Turkey" / "Turkiye" -> country names + every listed Turkish city
+    """
+    parts = [p.strip() for p in (query_location or "").split(",") if p.strip()]
+    cities, countries = [], []
+    for part in parts:
+        key = normalize(part)
+        if key in _COUNTRY_ALIASES and len(key) > 2:
+            countries.append(_COUNTRY_ALIASES[key])
+        else:
+            cities.append(key)
+    if cities:
+        return cities
+    terms: List[str] = []
+    for country in countries:
+        terms += _country_terms(country)
+        terms += [normalize(c.split(",")[0]) for c in COUNTRIES[country][1]]
+    return list(dict.fromkeys(terms))
+
+
+_US_STATE_SUFFIX = re.compile(r",\s*[A-Z]{2}$")
+
+
+def place_matches(query_location: str, job_location_text: str) -> bool:
+    """True if the job's location text is in the requested place (accent-insensitive)."""
+    terms = place_terms(query_location)
+    if not terms:
+        return True
+    text = normalize(job_location_text or "")
+    if not text:
+        return False
+    wanted_country = country_of(query_location)
+    # "Turkey, TX" / "London, KY": US towns that share a name with the requested place
+    if wanted_country not in (None, "United States") and _US_STATE_SUFFIX.search(job_location_text or ""):
+        return False
+    return any(re.search(rf"(?<![a-z]){re.escape(t)}(?![a-z])", text) for t in terms)

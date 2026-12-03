@@ -284,6 +284,11 @@ class AdvancedSearchWidget(QWidget):
             if loc_id == 'any':
                 rb.setChecked(True)
 
+        self._include_remote = QCheckBox("Also include remote / worldwide jobs")
+        self._include_remote.setToolTip(
+            "When you type a place, only jobs located there are kept. Tick this to also see remote jobs.")
+        self._include_remote.setStyleSheet(self._get_checkbox_style())
+        location_layout.addWidget(self._include_remote)
         left_column.addWidget(location_group)
 
         filters_layout.addLayout(left_column)
@@ -566,6 +571,7 @@ class AdvancedSearchWidget(QWidget):
             'location': canonical_location(self._location_input.text().strip()),
             'job_types': selected_types,
             'location_type': location_type,
+            'include_remote': self._include_remote.isChecked(),
             'experience_min': exp_range[0] if exp_range else None,
             'experience_max': exp_range[1] if exp_range else None,
             'date_posted': date_filter,
@@ -586,6 +592,7 @@ class AdvancedSearchWidget(QWidget):
             cb.setChecked(type_id in selected_types)
 
         # Location type
+        self._include_remote.setChecked(bool(query.get('include_remote')))
         location_type = query.get('location_type', 'any')
         if location_type in self._location_type_radios:
             self._location_type_radios[location_type].setChecked(True)
@@ -631,6 +638,7 @@ class AdvancedSearchWidget(QWidget):
             cb.setChecked(False)
 
         self._location_type_radios['any'].setChecked(True)
+        self._include_remote.setChecked(False)
         self._experience_combo.setCurrentIndex(0)
         self._date_combo.setCurrentIndex(0)
         self._salary_slider.set_range(0, 300000)

@@ -63,6 +63,7 @@ class SearchWorker(QThread):
         self._db_manager = db_manager
         self._running = True
         self.errors = []
+        self.hidden_location = 0      # results dropped because they aren't in the requested place
 
     def run(self):
         """Run the search"""
@@ -105,7 +106,7 @@ class SearchWorker(QThread):
 
     def _search_with_scraper(self, scraper_name: str) -> List[Dict]:
         from core.scrapers.scraper_manager import ScraperManager
-        from core.utils.job_filters import matches
+        from core.utils.job_filters import matches, location_rejects
         manager = ScraperManager(self._db_manager)
         scraper = None
         try:
@@ -133,7 +134,12 @@ class SearchWorker(QThread):
             for job in jobs:
                 if not self._running:
                     break
-                if job.url in seen or not matches(job, self._query):
+                if job.url in seen:
+                    continue
+                if location_rejects(job, self._query):
+                    self.hidden_location += 1
+                    continue
+                if not matches(job, self._query):
                     continue
                 seen.add(job.url)
                 if self._db_manager:
@@ -2660,6 +2666,19 @@ class MainWindow(QMainWindow):
         state = "Search cancelled" if self._search_worker and not self._search_worker._running else "Search complete"
         errors = self._search_worker.errors if self._search_worker else []
         self._status_label.setText(f"{state}: {len(jobs)} jobs; {len(errors)} provider issues")
+        hidden = getattr(self._search_worker, 'hidden_location', 0) if self._search_worker else 0
+        if hidden:
+            place = (self._search_worker._query.get('location') or 'that place')
+            self._status_label.setText(
+                f"{state}: {len(jobs)} jobs in {place}. {hidden} remote/worldwide jobs were hidden "
+                f"\u2013 tick \u201cAlso include remote / worldwide jobs\u201d under Filters to see them.")
+            if not jobs:
+                QMessageBox.information(
+                    self, "No jobs in " + place,
+                    f"The free sources found {hidden} jobs, but none are located in {place} "
+                    f"(they were remote or worldwide).\n\nFor jobs based in {place}, use the browser sources: "
+                    "Connect Accounts \u2192 LinkedIn / Kariyer.net, then tick them under Filters \u2192 Job Sources.\n"
+                    "Or tick \u201cAlso include remote / worldwide jobs\u201d to see the remote ones.")
         self._status_label.setToolTip("\n".join(errors))
         self._sidebar.set_scraping_status('success', f'Found {len(jobs)} jobs')
         if self._current_search_id:
