@@ -47,12 +47,18 @@ def new_token(path: Path = TOKEN_FILE) -> str:
 
 
 class ExtensionServer:
-    """`on_jobs(jobs, page_url, page_title)` is called (from the server thread) with validated Job objects and
-    must return how many of them were new. Keep it thread-safe (e.g. emit a Qt signal)."""
+    """`on_jobs(jobs, page_url, page_title, meta)` is called (from the server thread) with validated Job objects
+    and must return how many of them were new. `plan_provider()` returns the auto-search plan for the extension;
+    `on_event(event)` receives status events such as a site asking for verification. Keep callbacks thread-safe
+    (e.g. emit a Qt signal)."""
 
-    def __init__(self, on_jobs: Callable[[List, str, str], int], token: Optional[str] = None,
-                 port: int = DEFAULT_PORT, token_path: Path = TOKEN_FILE):
+    def __init__(self, on_jobs: Callable[[List, str, str, Dict], int], token: Optional[str] = None,
+                 port: int = DEFAULT_PORT, token_path: Path = TOKEN_FILE,
+                 plan_provider: Optional[Callable[[], Dict]] = None,
+                 on_event: Optional[Callable[[Dict], None]] = None):
         self.on_jobs = on_jobs
+        self.plan_provider = plan_provider
+        self.on_event = on_event
         self.token = token or load_token(token_path)
         self.port = port
         self.last_received: Optional[float] = None
@@ -119,17 +125,27 @@ class ExtensionServer:
             def do_GET(self):
                 if not self._guard():
                     return
-                if self.path.split("?")[0] != "/api/ping":
+                route = self.path.split("?")[0]
+                if route not in ("/api/ping", "/api/plan"):
                     self._send(404, {"ok": False, "error": "not found"})
                 elif not self._token_ok():
                     self._send(401, {"ok": False, "error": "wrong token"})
+                elif route == "/api/plan":
+                    try:
+                        plan = server.plan_provider() if server.plan_provider else {"enabled": False, "visits": []}
+                    except Exception:   # noqa: BLE001 - never leak internals to the browser
+                        logger.exception("plan provider failed")
+                        self._send(500, {"ok": False, "error": "plan unavailable"})
+                        return
+                    self._send(200, {"ok": True, **plan})
                 else:
                     self._send(200, {"ok": True, "app": "Job Hunter", "received": server.total_received})
 
             def do_POST(self):
                 if not self._guard():
                     return
-                if self.path.split("?")[0] != "/api/jobs":
+                route = self.path.split("?")[0]
+                if route not in ("/api/jobs", "/api/event"):
                     self._send(404, {"ok": False, "error": "not found"})
                     return
                 if not self._token_ok():
@@ -144,15 +160,24 @@ class ExtensionServer:
                     return
                 try:
                     payload = json.loads(self.rfile.read(length).decode("utf-8"))
-                    items = payload.get("jobs", [])
-                    if not isinstance(items, list):
-                        raise ValueError("jobs must be a list")
+                    if route == "/api/jobs":
+                        items = payload.get("jobs", [])
+                        if not isinstance(items, list):
+                            raise ValueError("jobs must be a list")
                 except (ValueError, UnicodeDecodeError, AttributeError):
                     self._send(400, {"ok": False, "error": "invalid JSON"})
                     return
+                if route == "/api/event":
+                    event = {k: str(payload.get(k, ""))[:200] for k in ("type", "site", "detail", "keyword")}
+                    if event["type"] in ("blocked", "run_started", "run_finished") and server.on_event:
+                        server.on_event(event)
+                    self._send(200, {"ok": True})
+                    return
                 jobs = to_jobs(items, via="extension")
-                new = server.on_jobs(jobs, str(payload.get("pageUrl", ""))[:300], str(payload.get("pageTitle", ""))[:120]) \
-                    if jobs else 0
+                meta = {"auto": bool(payload.get("auto")), "site": str(payload.get("site", ""))[:40],
+                        "keyword": str(payload.get("keyword", ""))[:80]}
+                new = server.on_jobs(jobs, str(payload.get("pageUrl", ""))[:300],
+                                     str(payload.get("pageTitle", ""))[:120], meta) if jobs else 0
                 import time
                 server.last_received = time.time()
                 server.total_received += len(jobs)

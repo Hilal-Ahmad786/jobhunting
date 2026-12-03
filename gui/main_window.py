@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from core.utils import telegram_notifier
+from core.ingest.autosearch_plan import AutoSearchPlan
 from core.ingest.extension_server import ExtensionServer
 from core.ingest.external_jobs import to_jobs
 from core.scrapers.browser_sources import clean_url
@@ -54,7 +55,8 @@ from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight, 
 
 class _IngestBridge(QObject):
     """Carries jobs from the extension server thread to the UI thread."""
-    jobs_received = pyqtSignal(list, str, str)
+    jobs_received = pyqtSignal(list, str, str, dict)
+    event_received = pyqtSignal(dict)
 
 
 class SearchWorker(QThread):
@@ -195,6 +197,8 @@ class MainWindow(QMainWindow):
         self._ingest = _IngestBridge()
         self._extension_server = None
         self._email_busy = False
+        self._auto_pending = []
+        self._auto_timer = None
         self._current_search_id = None
         self._inbox_refresh_pending = False
         self._tasks = set()
@@ -2056,6 +2060,10 @@ class MainWindow(QMainWindow):
         email_action.triggered.connect(lambda: self._check_email_alerts(manual=True))
         tools_menu.addAction(email_action)
 
+        autosearch_action = QAction("Auto-search plan (extension)...", self)
+        autosearch_action.triggered.connect(self._open_autosearch_dialog)
+        tools_menu.addAction(autosearch_action)
+
         saved_action = QAction("Saved Searches...", self)
         saved_action.triggered.connect(self._open_saved_searches)
         tools_menu.addAction(saved_action)
@@ -2424,26 +2432,77 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------- extension + email ingest
     def _start_extension_server(self):
-        def on_jobs(jobs, page_url, page_title):          # runs on the server thread
+        def on_jobs(jobs, page_url, page_title, meta):     # runs on the server thread
             known = {clean_url(j.get('url') or '') for j in list(self._jobs)}
             new = sum(1 for j in jobs if clean_url(j.url) not in known)
-            self._ingest.jobs_received.emit(jobs, page_url, page_title)
+            self._ingest.jobs_received.emit(jobs, page_url, page_title, meta)
             return new
         try:
             self._ingest.jobs_received.connect(self._on_extension_jobs)
-            self._extension_server = ExtensionServer(on_jobs)
+            self._ingest.event_received.connect(self._on_extension_event)
+            self._extension_server = ExtensionServer(
+                on_jobs,
+                plan_provider=lambda: AutoSearchPlan.load().for_extension(),
+                on_event=self._ingest.event_received.emit)
             self._extension_server.start()
         except OSError as exc:
             self._extension_server = None
             self.logger.warning("Extension server not started: %s", exc)
 
+    def _open_autosearch_dialog(self):
+        from gui.dialogs.autosearch_dialog import AutoSearchDialog
+        AutoSearchDialog(AutoSearchPlan.load(), self).exec()
+
+    def _on_extension_event(self, event: dict):
+        site = event.get('site', 'a site')
+        if event.get('type') == 'blocked':
+            self._status_label.setText(f"Auto-search paused on {site}: it asked for verification.")
+            self._notify(f"\u26a0\ufe0f <b>Auto-search paused on {site}</b>\nIt asked for a CAPTCHA/login. "
+                         f"Open {site} in Chrome and complete it yourself; the extension tries again tomorrow.",
+                         "Auto-search paused", f"{site} asked for verification")
+        elif event.get('type') == 'run_finished':
+            self._status_label.setText(f"Auto-search run finished ({event.get('detail', '')}).")
+
+    def _queue_auto_notification(self, added):
+        """Batch everything one auto-search run finds into a single Telegram message."""
+        self._auto_pending += added
+        if self._auto_timer is None:
+            self._auto_timer = QTimer(self)
+            self._auto_timer.setSingleShot(True)
+            self._auto_timer.timeout.connect(self._flush_auto_notifications)
+        if not self._auto_timer.isActive():
+            self._auto_timer.start(120_000)
+
+    def _flush_auto_notifications(self):
+        pending, self._auto_pending = self._auto_pending, []
+        self._notify_new_jobs("Auto-search", pending)
+
+    def _notify_new_jobs(self, title: str, added):
+        """Telegram/desktop alert for new jobs that score at or above your minimum match, best first."""
+        if not added:
+            return
+        matcher = self._get_matcher()
+        scored = sorted(((matcher.score(j).score, j) for j in added), key=lambda t: -t[0])
+        good = [(sc, j) for sc, j in scored if sc >= self._match_profile.min_score]
+        if good:
+            self._notify(telegram_notifier.format_new_jobs(
+                title, [j for _s, j in good], {SeenStore.key(j): sc for sc, j in good}),
+                f"{len(good)} new jobs", good[0][1].get('title', ''))
+
     def _open_extension_dialog(self):
         from gui.dialogs.extension_dialog import ExtensionDialog
         ExtensionDialog(self._extension_server, self).exec()
 
-    def _on_extension_jobs(self, jobs, page_url: str, page_title: str):
+    def _on_extension_jobs(self, jobs, page_url: str, page_title: str, meta: dict = None):
         from urllib.parse import urlsplit
         from datetime import datetime
+        meta = meta or {}
+        if meta.get('auto'):                                  # found by the extension's scheduled auto-search
+            added = self._ingest_jobs(jobs, f"\U0001F916 Auto \u00b7 {meta.get('site', '')} \u00b7 {meta.get('keyword', '')}", 'auto')
+            self._status_label.setText(f"Auto-search ({meta.get('site', '')}, {meta.get('keyword', '')}): "
+                                       f"{len(added)} new jobs")
+            self._queue_auto_notification(added)
+            return
         host = (urlsplit(page_url).hostname or "page").removeprefix("www.")
         added = self._ingest_jobs(jobs, f"\U0001F4CE Clipped: {host} \u00b7 {datetime.now():%H:%M}", 'clip')
         self._status_label.setText(f"Received {len(jobs)} jobs from your browser ({len(added)} new) \u2013 "
@@ -2470,7 +2529,7 @@ class MainWindow(QMainWindow):
             self._jobs_table.add_job(data)
             added.append(data)
         self._history.finish(record_id)
-        if kind == 'email' and added:
+        if kind in ('email', 'auto') and added:
             self._new_urls |= {j.get('url') for j in added}
             self._jobs_table.set_new_urls(self._new_urls)
         self._refresh_search_options(select_latest=(kind == 'clip'))
@@ -2520,14 +2579,7 @@ class MainWindow(QMainWindow):
         self._status_label.setText(f"Email alerts: {len(results)} emails, {len(all_new)} new jobs")
         if not all_new:
             return
-        matcher = self._get_matcher()
-        scored = sorted(((matcher.score(j).score, j) for j in all_new), key=lambda t: -t[0])
-        good = [(sc, j) for sc, j in scored if sc >= self._match_profile.min_score]
-        if good:
-            jobs_sorted = [j for _s, j in good]
-            scores = {SeenStore.key(j): sc for sc, j in good}
-            self._notify(telegram_notifier.format_new_jobs("Email alerts", jobs_sorted, scores),
-                         f"{len(good)} new jobs from email", good[0][1].get('title', ''))
+        self._notify_new_jobs("Email alerts", all_new)
 
     # ------------------------------------------------------------------ review inbox
     def _get_matcher(self) -> Matcher:

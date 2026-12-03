@@ -96,6 +96,7 @@ $("report").addEventListener("click", async () => {
   }
 });
 
+$("options").addEventListener("click", () => chrome.runtime.openOptionsPage());
 $("toggle").addEventListener("click", () => $("settings").classList.toggle("hidden"));
 $("save").addEventListener("click", async () => {
   await chrome.storage.local.set({ token: $("token").value.trim(), port: Number($("port").value) || 8765 });
