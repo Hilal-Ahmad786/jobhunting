@@ -9,16 +9,19 @@ Multi-step wizard with Stitch design including:
 """
 
 from PyQt6.QtWidgets import (
+    QSizePolicy,
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QLineEdit, QTextEdit, QComboBox, QCheckBox, QSpinBox,
     QFormLayout, QFileDialog, QStackedWidget, QFrame,
     QGridLayout, QScrollArea
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, QTimer, pyqtSignal
 from typing import Optional, Dict, Any, List
 import os
 
 from gui.dialogs.base_dialog import BaseDialog
+from gui.styles import icons
+from gui.widgets.flow_layout import FlowLayout
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -127,27 +130,25 @@ class StepProgress(QFrame):
 
 
 class SkillTagInput(QFrame):
-    """Tag input widget for skills"""
+    """Tag input: type + Enter / "+", several at once with commas, or click a suggestion chip."""
 
-    def __init__(self, placeholder: str = "", parent=None):
+    def __init__(self, placeholder: str = "", suggestions: Optional[List[str]] = None, parent=None):
         super().__init__(parent)
 
         c = Theme.get_colors()
-        self._tags = []
+        self._tags: List[str] = []
+        self._suggestions = list(suggestions or [])
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
 
-        # Tags container
+        # Tags container (wraps onto new lines instead of overflowing)
         self._tags_container = QWidget()
-        self._tags_layout = QHBoxLayout(self._tags_container)
-        self._tags_layout.setContentsMargins(0, 0, 0, 0)
-        self._tags_layout.setSpacing(8)
-        self._tags_layout.addStretch()
+        self._tags_layout = FlowLayout(self._tags_container, 0, 8, 8)
         layout.addWidget(self._tags_container)
 
-        # Input
+        # Input row
         input_row = QHBoxLayout()
         self._input = QLineEdit()
         self._input.setPlaceholderText(placeholder)
@@ -163,91 +164,146 @@ class SkillTagInput(QFrame):
         self._input.returnPressed.connect(self._add_tag)
         input_row.addWidget(self._input, 1)
 
-        add_btn = QPushButton("+")
-        add_btn.setFixedSize(28, 28)
-        add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        add_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: {c.primary};
-                color: white;
-                border: none;
-                border-radius: 14px;
-                font-size: 16px;
-                font-weight: bold;
-            }}
-            QPushButton:hover {{
-                background: #5558e0;
-            }}
+        self._add_btn = QPushButton()
+        self._add_btn.setIcon(icons.icon("Plus", "#ffffff", 16, 2.0))
+        self._add_btn.setIconSize(QSize(16, 16))
+        self._add_btn.setToolTip("Add (or press Enter). Separate several with commas.")
+        self._add_btn.setFixedSize(30, 30)
+        self._add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._add_btn.setStyleSheet(f"""
+            QPushButton {{ background: {c.primary}; border: none; border-radius: 15px; }}
+            QPushButton:hover {{ background: {c.primary_hover}; }}
         """)
-        add_btn.clicked.connect(self._add_tag)
-        input_row.addWidget(add_btn)
-
+        self._add_btn.clicked.connect(self._add_tag)
+        input_row.addWidget(self._add_btn)
         layout.addLayout(input_row)
+
+        # One-line feedback (empty box, duplicates...)
+        self._hint = QLabel("")
+        self._hint.setStyleSheet(f"color: {c.accent}; font-size: 12px; background: transparent;")
+        self._hint.setVisible(False)
+        layout.addWidget(self._hint)
+
+        # Suggestions (click to add)
+        self._suggest_box = QWidget()
+        self._suggest_layout = FlowLayout(self._suggest_box, 0, 6, 6)
+        self._suggest_caption = QLabel("Suggestions:")
+        self._suggest_caption.setStyleSheet(f"color: {c.text_muted}; font-size: 11px; background: transparent;")
+        layout.addWidget(self._suggest_caption)
+        layout.addWidget(self._suggest_box)
 
         self.setStyleSheet(f"""
             SkillTagInput {{
-                background: {c.bg_tertiary};
+                background: {c.bg_secondary};
                 border: 1px solid {c.border_light};
                 border-radius: 12px;
             }}
         """)
+        self._hint_timer = QTimer(self)
+        self._hint_timer.setSingleShot(True)
+        self._hint_timer.timeout.connect(lambda: self._hint.setVisible(False))
+        self._refresh_suggestions()
 
+    # -------------------------------------------------------------- feedback
+    def _flash(self, message: str):
+        c = Theme.get_colors()
+        self._hint.setText(message)
+        self._hint.setVisible(True)
+        self.setStyleSheet(f"""
+            SkillTagInput {{ background: {c.bg_secondary}; border: 1px solid {c.accent}; border-radius: 12px; }}
+        """)
+        QTimer.singleShot(900, lambda: self.setStyleSheet(f"""
+            SkillTagInput {{ background: {c.bg_secondary}; border: 1px solid {c.border_light}; border-radius: 12px; }}
+        """))
+        self._hint_timer.start(2800)
+
+    # -------------------------------------------------------------- actions
     def _add_tag(self):
-        tag = self._input.text().strip()
-        if tag and tag not in self._tags:
-            self._tags.append(tag)
+        raw = self._input.text().strip()
+        if not raw:
+            self._input.setFocus()
+            self._flash("Type something first, then press + or Enter.")
+            return
+        added, duplicates = 0, []
+        for part in [p.strip() for p in raw.replace(";", ",").split(",")]:
+            if not part:
+                continue
+            if part.lower() in (t.lower() for t in self._tags):
+                duplicates.append(part)
+            else:
+                self._tags.append(part)
+                added += 1
+        if added:
             self._refresh_tags()
             self._input.clear()
+            self._hint.setVisible(False)
+        if duplicates and not added:
+            self._flash(f"\u201c{duplicates[0]}\u201d is already added.")
+        self._input.setFocus()
+
+    def _add_suggestion(self, text: str):
+        if text.lower() not in (t.lower() for t in self._tags):
+            self._tags.append(text)
+            self._refresh_tags()
 
     def _remove_tag(self, tag: str):
         if tag in self._tags:
             self._tags.remove(tag)
             self._refresh_tags()
 
+    # -------------------------------------------------------------- rendering
+    def _refresh_suggestions(self):
+        c = Theme.get_colors()
+        self._suggest_layout.clear()
+        remaining = [t for t in self._suggestions if t.lower() not in (x.lower() for x in self._tags)]
+        for text in remaining[:12]:
+            chip = QPushButton(f"+ {text}")
+            chip.setCursor(Qt.CursorShape.PointingHandCursor)
+            chip.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+            chip.setStyleSheet(f"""
+                QPushButton {{ background: transparent; color: {c.text_secondary}; border: 1px dashed {c.border_medium};
+                               border-radius: 13px; padding: 3px 11px; font-size: 12px; }}
+                QPushButton:hover {{ color: {c.primary}; border-color: {c.primary}; background: {Theme.tint(c.primary, 0.06)}; }}
+            """)
+            chip.clicked.connect(lambda _=False, t=text: self._add_suggestion(t))
+            self._suggest_layout.addWidget(chip)
+        visible = bool(remaining)
+        self._suggest_caption.setVisible(visible)
+        self._suggest_box.setVisible(visible)
+
     def _refresh_tags(self):
         c = Theme.get_colors()
-
-        # Clear layout
-        while self._tags_layout.count() > 1:
-            item = self._tags_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
-
-        # Add tags
+        self._tags_layout.clear()
         for tag in self._tags:
             tag_widget = QFrame()
+            tag_widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             tag_widget.setStyleSheet(f"""
                 .QFrame {{
-                    background: rgba(14, 124, 123, 0.1);
-                    border-radius: 16px;
+                    background: {Theme.tint(c.primary, 0.1)};
+                    border-radius: 15px;
                 }}
             """)
             tag_layout = QHBoxLayout(tag_widget)
-            tag_layout.setContentsMargins(12, 6, 8, 6)
-            tag_layout.setSpacing(6)
-
+            tag_layout.setContentsMargins(12, 5, 6, 5)
+            tag_layout.setSpacing(4)
             tag_label = QLabel(tag)
-            tag_label.setStyleSheet(f"color: {c.primary}; font-size: 12px; font-weight: 500;")
+            tag_label.setStyleSheet(f"color: {c.primary}; font-size: 12px; font-weight: 500; background: transparent;")
             tag_layout.addWidget(tag_label)
-
-            remove_btn = QPushButton("✕")
-            remove_btn.setFixedSize(18, 18)
+            remove_btn = QPushButton()
+            remove_btn.setIcon(icons.icon("XMark", c.primary, 12, 2.0))
+            remove_btn.setIconSize(QSize(12, 12))
+            remove_btn.setFixedSize(20, 20)
+            remove_btn.setToolTip("Remove")
             remove_btn.setCursor(Qt.CursorShape.PointingHandCursor)
             remove_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: transparent;
-                    color: {c.primary};
-                    border: none;
-                    font-size: 10px;
-                }}
-                QPushButton:hover {{
-                    color: #ef4444;
-                }}
+                QPushButton {{ background: transparent; border: none; border-radius: 10px; }}
+                QPushButton:hover {{ background: {Theme.tint(c.error, 0.15)}; }}
             """)
-            remove_btn.clicked.connect(lambda checked, t=tag: self._remove_tag(t))
+            remove_btn.clicked.connect(lambda checked=False, t=tag: self._remove_tag(t))
             tag_layout.addWidget(remove_btn)
-
-            self._tags_layout.insertWidget(self._tags_layout.count() - 1, tag_widget)
+            self._tags_layout.addWidget(tag_widget)
+        self._tags_container.setVisible(bool(self._tags))
+        self._refresh_suggestions()
 
     def get_tags(self) -> List[str]:
         return self._tags.copy()
@@ -591,7 +647,7 @@ class ProfileWizard(BaseDialog):
         skills_desc.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px;")
         skills_section.addWidget(skills_desc)
 
-        self._skills_widget = SkillTagInput("Type a skill and press Enter...")
+        self._skills_widget = SkillTagInput("Type a skill and press Enter...", ["React", "Next.js", "Node.js", "TypeScript", "Python", "WordPress", "Shopify", "SEO", "Google Ads", "GA4", "AutoCAD", "Revit", "BIM", "Turkish", "English", "Urdu"])
         existing_skills = self._profile.get('skills', [])
         if existing_skills:
             self._skills_widget.set_tags(existing_skills)
@@ -612,7 +668,7 @@ class ProfileWizard(BaseDialog):
         certs_desc.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px;")
         certs_section.addWidget(certs_desc)
 
-        self._certs_widget = SkillTagInput("Type a certification and press Enter...")
+        self._certs_widget = SkillTagInput("Type a certification and press Enter...", ["PMP", "Google Ads Certification", "Google Analytics 4", "Meta Blueprint", "HubSpot Inbound", "AWS Cloud Practitioner", "AutoCAD Certified User"])
         existing_certs = self._profile.get('certifications', [])
         if existing_certs:
             self._certs_widget.set_tags(existing_certs)
@@ -723,7 +779,7 @@ class ProfileWizard(BaseDialog):
         loc_label.setStyleSheet(f"color: {c.text_primary}; font-size: 13px; font-weight: 500; margin-top: 8px;")
         layout.addWidget(loc_label)
 
-        self._locations_widget = SkillTagInput("Add a location...")
+        self._locations_widget = SkillTagInput("Add a location...", ["Istanbul", "Ankara", "Izmir", "Turkey", "Remote", "Germany", "Pakistan", "Dubai"])
         existing_locs = self._profile.get('preferred_locations', [])
         if existing_locs:
             self._locations_widget.set_tags(existing_locs)

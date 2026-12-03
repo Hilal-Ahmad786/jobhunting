@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QFrame, QSizePolicy, QSpacerItem, QGraphicsDropShadowEffect,
     QProgressBar, QScrollArea
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QSize
+from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QSize, QVariantAnimation
 from PyQt6.QtGui import QFont, QColor
 from typing import Optional, Dict, Any
 
@@ -64,7 +64,9 @@ class NavButton(QPushButton):
         self.setFixedHeight(40)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
+        self._compact = False
         row = QHBoxLayout(self)
+        self._row = row
         row.setContentsMargins(16, 0, 12, 0)
         row.setSpacing(10)
         self._icon_label = QLabel(icon)
@@ -88,8 +90,30 @@ class NavButton(QPushButton):
         self._update_style()
 
     def set_badge(self, count: int):
-        self._badge.setText(str(count) if count < 100 else "99+")
+        self._badge_count = count
+        self._badge.setText("" if self._compact else (str(count) if count < 100 else "99+"))
         self._badge.setVisible(count > 0)
+
+    def set_compact(self, compact: bool):
+        """Icon-only mode for the collapsed sidebar (tooltip carries the name; the count becomes a dot)."""
+        self._compact = compact
+        self._text_label.setVisible(not compact)
+        self._row.setContentsMargins(0, 0, 0, 0) if compact else self._row.setContentsMargins(16, 0, 12, 0)
+        self._row.setSpacing(4 if compact else 10)
+        self._row.setAlignment(Qt.AlignmentFlag.AlignHCenter if compact else Qt.AlignmentFlag.AlignLeft)
+        self.setToolTip(self._text if compact else "")
+        if compact:
+            self._badge.setFixedSize(9, 9)
+            self._badge.setStyleSheet(
+                f"background: {Theme.get_colors().primary}; border-radius: 4px; padding: 0; border: none;")
+        else:
+            self._badge.setFixedHeight(18)
+            self._badge.setMinimumWidth(0)
+            self._badge.setMaximumWidth(16777215)
+            self._badge.setStyleSheet(
+                f"background: {Theme.get_colors().primary}; color: white; border-radius: 9px; padding: 1px 7px; "
+                "font-size: 11px; font-weight: 700;")
+        self.set_badge(getattr(self, "_badge_count", 0))
 
     def set_active(self, active: bool):
         """Set active state"""
@@ -584,6 +608,10 @@ class Sidebar(QWidget):
     profile_clicked = pyqtSignal()
     settings_clicked = pyqtSignal()
     logout_clicked = pyqtSignal()
+    collapsed_changed = pyqtSignal(bool)
+
+    EXPANDED_WIDTH = 260
+    COLLAPSED_WIDTH = 76
 
     def __init__(
         self,
@@ -597,13 +625,15 @@ class Sidebar(QWidget):
         self._stats = stats or {}
         self._current_section = 'dashboard'
 
-        self.setFixedWidth(260)
+        self._collapsed = False
+        self.setFixedWidth(self.EXPANDED_WIDTH)
         self.setObjectName("sidebar")
         self._setup_ui()
 
     def _setup_ui(self):
         """Setup the UI - Stitch style"""
         layout = QVBoxLayout(self)
+        self._outer_layout = layout
         layout.setContentsMargins(16, 20, 16, 20)
         layout.setSpacing(14)
 
@@ -623,12 +653,31 @@ class Sidebar(QWidget):
         logo_layout.setContentsMargins(6, 2, 4, 0)
         logo_layout.setSpacing(6)
 
-        logo_image = QLabel()
-        logo_image.setPixmap(brand.logo_pixmap(30))
-        logo_image.setStyleSheet("background: transparent; border: none;")
-        logo_layout.addWidget(logo_image)
+        self._logo_image = QLabel()
+        self._logo_image.setPixmap(brand.logo_pixmap(30))
+        self._logo_image.setStyleSheet("background: transparent; border: none;")
+        self._logo_image.setToolTip("PakSoft Job Hunter")
+        logo_row = QHBoxLayout()
+        logo_row.setContentsMargins(0, 0, 0, 0)
+        logo_row.addWidget(self._logo_image)
+        logo_row.addStretch()
+        self._collapse_top = QPushButton()
+        self._collapse_top.setIcon(icons.icon("ChevronDoubleLeft", c.sidebar_text_muted, 18, 1.7))
+        self._collapse_top.setIconSize(QSize(18, 18))
+        self._collapse_top.setFixedSize(30, 30)
+        self._collapse_top.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._collapse_top.setToolTip("Collapse the sidebar (Ctrl+B)")
+        self._collapse_top.setStyleSheet(f"""
+            QPushButton {{ background: transparent; border: none; border-radius: 8px; }}
+            QPushButton:hover {{ background: {c.sidebar_hover}; }}
+        """)
+        self._collapse_top.clicked.connect(self.toggle)
+        logo_row.addWidget(self._collapse_top)
+        logo_layout.addLayout(logo_row)
+        self._logo_container = logo_container
 
         overline = QWidget()
+        self._logo_overline = overline
         overline.setStyleSheet("background: transparent; border: none;")
         overline_layout = QHBoxLayout(overline)
         overline_layout.setContentsMargins(0, 0, 0, 0)
@@ -671,6 +720,7 @@ class Sidebar(QWidget):
 
         # Navigation label
         nav_label = QLabel("MENU")
+        self._nav_label = nav_label
         nav_label.setStyleSheet(f"""
             color: {c.sidebar_text_muted};
             font-size: 10px;
@@ -745,13 +795,31 @@ class Sidebar(QWidget):
         bottom_layout.addWidget(sep)
 
         # Settings button
+        # Collapse / expand the sidebar
+        self._collapse_btn = QPushButton("  Collapse")
+        self._collapse_btn.setIcon(icons.icon("ChevronDoubleLeft", c.sidebar_text_muted, 18, 1.7))
+        self._collapse_btn.setIconSize(QSize(18, 18))
+        self._collapse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._collapse_btn.setFixedHeight(36)
+        self._collapse_btn.setToolTip("Collapse the sidebar (Ctrl+B)")
+        self._collapse_btn.setStyleSheet(f"""
+            QPushButton {{ text-align: left; padding: 0 16px; border: none; border-radius: 10px;
+                           background: transparent; color: {c.sidebar_text_muted}; font-size: 13px; font-weight: 500; }}
+            QPushButton:hover {{ background: {c.sidebar_hover}; color: {c.sidebar_text}; }}
+        """)
+        self._collapse_btn.clicked.connect(self.toggle)
+        self._collapse_btn.setVisible(False)          # shown only when collapsed (the top toggle is hidden then)
+        bottom_layout.addWidget(self._collapse_btn)
+
         settings_btn = NavButton("Settings", "settings", "⚙")
+        self._settings_btn = settings_btn
         settings_btn.setCheckable(False)
         settings_btn.clicked.connect(lambda: self.settings_clicked.emit())
         bottom_layout.addWidget(settings_btn)
 
         # Logout button
         logout_btn = QPushButton("  Log Out")
+        self._logout_btn = logout_btn
         logout_btn.setIcon(icons.icon("ArrowRightOnRectangle", c.sidebar_text_muted, 20, 1.6))
         logout_btn.setIconSize(QSize(20, 20))
         logout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -788,6 +856,74 @@ class Sidebar(QWidget):
 
         self._current_section = section
         self.navigation_changed.emit(section)
+
+    # ------------------------------------------------------------------ collapse
+    @property
+    def collapsed(self) -> bool:
+        return self._collapsed
+
+    def toggle(self):
+        self.set_collapsed(not self._collapsed)
+
+    def set_collapsed(self, collapsed: bool, animate: bool = True):
+        if collapsed == self._collapsed and self.width() in (self.EXPANDED_WIDTH, self.COLLAPSED_WIDTH):
+            return
+        self._collapsed = collapsed
+        target = self.COLLAPSED_WIDTH if collapsed else self.EXPANDED_WIDTH
+        if collapsed:
+            self._apply_compact(True)              # hide text first so nothing is clipped while it shrinks
+        if not animate:
+            self.setFixedWidth(target)
+            self._apply_compact(collapsed)
+        else:
+            animation = QVariantAnimation(self)
+            animation.setStartValue(self.width())
+            animation.setEndValue(target)
+            animation.setDuration(230)
+            animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+            animation.valueChanged.connect(lambda v: self.setFixedWidth(int(v)))
+            if not collapsed:
+                animation.finished.connect(lambda: self._apply_compact(False))   # show text once there is room
+            animation.start()
+            self._width_animation = animation
+        self.collapsed_changed.emit(collapsed)
+
+    def _apply_compact(self, compact: bool):
+        c = Theme.get_colors()
+        self._outer_layout.setContentsMargins(10 if compact else 16, 20, 10 if compact else 16, 20)
+        for widget in (self._user_card, self._quick_stats, self._scraping_status, self._nav_label, self._logo_overline):
+            widget.setVisible(not compact)
+        if compact:
+            self._logo_image.setPixmap(self._mark_pixmap())
+            self._logo_image.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        else:
+            self._logo_image.setPixmap(brand.logo_pixmap(30))
+            self._logo_image.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        for btn in self._nav_buttons.values():
+            btn.set_compact(compact)
+        self._settings_btn.set_compact(compact)
+        self._logout_btn.setText("" if compact else "  Log Out")
+        self._logout_btn.setToolTip("Log out" if compact else "")
+        self._collapse_btn.setVisible(compact)
+        self._collapse_top.setVisible(not compact)
+        self._collapse_btn.setText("")
+        self._collapse_btn.setToolTip("Expand the sidebar (Ctrl+B)")
+        self._collapse_btn.setIcon(icons.icon("ChevronDoubleRight", c.sidebar_text_muted, 18, 1.7))
+
+    @staticmethod
+    def _mark_pixmap(size: int = 30):
+        """Just the crescent from the logo, for the collapsed sidebar."""
+        from PyQt6.QtGui import QColor, QPainter, QPixmap
+        from gui.widgets.brand_widgets import crescent_path
+        dpr = 2
+        px = QPixmap(size * dpr, size * dpr)
+        px.setDevicePixelRatio(dpr)
+        px.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(px)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.fillPath(crescent_path(size / 2 - 2, size / 2, size * 0.46, bite=0.80, shift=0.44), QColor(Theme.get_colors().text_primary))
+        painter.end()
+        return px
 
     def set_current_section(self, section: str):
         """Set current section"""

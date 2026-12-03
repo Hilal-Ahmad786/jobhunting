@@ -528,9 +528,9 @@ class S:
 
             /* Tooltips */
             QToolTip {{
-                background: {cls.c.bg_surface};
-                color: {cls.c.text};
-                border: 1px solid {cls.c.border};
+                background: #1a1a1a;
+                color: #ffffff;
+                border: 1px solid #1a1a1a;
                 border-radius: {cls.r.lg}px;
                 padding: {cls.sp._2}px {cls.sp._3}px;
                 font-size: {cls.fs.xs}px;

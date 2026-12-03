@@ -35,7 +35,7 @@ from core.utils.job_matcher import Matcher, MatchProfile, _age_days
 from core.utils.saved_searches import SavedSearchStore, SeenStore, scheduled_sources
 from gui.widgets.flow_layout import FlowLayout
 from gui.widgets.inbox_page import InboxPage
-from gui.widgets.brand_widgets import PageHeader, IconChip, HeroCard, OrbitHero, fade_in, section_label
+from gui.widgets.brand_widgets import PageHeader, IconChip, HeroCard, OrbitHero, GirihBackground, fade_in, section_label
 from gui.styles import icons
 from gui.widgets.results_view import JobTableWidget, ResultsView, ResultsWindow
 from typing import Optional, List, Dict, Any
@@ -229,6 +229,7 @@ class MainWindow(QMainWindow):
         self._load_state()
         self._start_alert_scheduler()
         QTimer.singleShot(200, self._animate_dashboard)
+        QTimer.singleShot(350, self._play_pattern_intro)
         self._schedule_inbox_refresh()
         self._backfill_history()
         self._refresh_search_options()
@@ -281,11 +282,17 @@ class MainWindow(QMainWindow):
         self._sidebar.settings_clicked.connect(self._open_settings)
         self._sidebar.logout_clicked.connect(self._on_logout)
         main_layout.addWidget(self._sidebar)
+        settings_store = QSettings("JobHunterBot", "MainWindow")
+        self._sidebar.collapsed_changed.connect(lambda c: QSettings("JobHunterBot", "MainWindow").setValue("sidebar_collapsed", c))
+        if settings_store.value("sidebar_collapsed", False, type=bool):
+            self._sidebar.set_collapsed(True, animate=False)
+        from PyQt6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence("Ctrl+B"), self, activated=self._toggle_sidebar)
 
         # Content area with improved spacing
-        content_widget = QWidget()
+        content_widget = GirihBackground()                 # faint Girih pattern (same motif as paksofts.com)
         content_widget.setObjectName("content_root")
-        content_widget.setStyleSheet(f"QWidget#content_root {{ background-color: {c.bg_primary}; }}")
+        self._content_bg = content_widget
         content_layout = QVBoxLayout(content_widget)
         content_layout.setContentsMargins(24, 24, 24, 24)
         content_layout.setSpacing(20)
@@ -361,6 +368,7 @@ class MainWindow(QMainWindow):
         user_name = self._user_profile.get('name', 'there')
 
         hero = HeroCard()
+        self._dash_hero = hero
         hero_layout = QHBoxLayout(hero)
         hero_layout.setContentsMargins(40, 34, 24, 34)
         hero_layout.setSpacing(24)
@@ -2038,6 +2046,11 @@ class MainWindow(QMainWindow):
         toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         toolbar.setIconSize(QSize(18, 18))
         _ic = lambda n: icons.icon(n, Theme.get_colors().text_primary, 18, 1.6)
+        sidebar_action = QAction(_ic("Bars3"), "", self)
+        sidebar_action.setToolTip("Show / hide the sidebar (Ctrl+B)")
+        sidebar_action.triggered.connect(self._toggle_sidebar)
+        toolbar.addAction(sidebar_action)
+        toolbar.addSeparator()
         search_action = QAction(_ic("MagnifyingGlass"), "Search", self)
         search_action.triggered.connect(lambda: self._on_navigation_changed('jobs'))
         toolbar.addAction(search_action)
@@ -2523,6 +2536,15 @@ class MainWindow(QMainWindow):
         if not self._inbox_refresh_pending:
             self._inbox_refresh_pending = True
             QTimer.singleShot(400, self._refresh_inbox)
+
+    def _play_pattern_intro(self):
+        """The Girih lines draw themselves in once, as on the site."""
+        for widget in (getattr(self, '_content_bg', None), getattr(self, '_dash_hero', None)):
+            if widget is not None:
+                widget.play()
+
+    def _toggle_sidebar(self):
+        self._sidebar.toggle()
 
     def _animate_dashboard(self):
         """Cards enter one after another (the site's staggered fade-in)."""

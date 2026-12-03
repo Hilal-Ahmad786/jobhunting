@@ -363,10 +363,10 @@ class StyleSheets:
             }}
 
             QToolTip {{
-                background-color: {c.bg_tertiary};
-                color: {c.text_light};
-                border: 1px solid {c.border_light};
-                padding: 8px 12px;
+                background-color: #1a1a1a;
+                color: #ffffff;
+                border: 1px solid #1a1a1a;
+                padding: 7px 11px;
                 border-radius: 8px;
                 font-size: 12px;
             }}

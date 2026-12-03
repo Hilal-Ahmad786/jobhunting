@@ -12,8 +12,9 @@ import math
 import time
 from typing import List, Optional, Tuple
 
-from PyQt6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import (
+    QPixmap,
     QBrush, QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath, QPen
 )
 from PyQt6.QtWidgets import (
@@ -50,6 +51,106 @@ def crescent_path(cx: float, cy: float, radius: float, bite: float = 0.8, shift:
     cut = QPainterPath()
     cut.addEllipse(QPointF(cx + radius * shift, cy), radius * bite, radius * bite)
     return disc.subtracted(cut)
+
+
+# ------------------------------------------------------------------ Girih pattern
+def _girih_motif(size: float) -> List[QPainterPath]:
+    """One Girih motif, as in the site's GirihPattern.tsx: outer octagon (0.42 s), inner octagon (0.25 s), 8 rays."""
+    centre = size / 2
+
+    def vertex(radius: float, i: int) -> QPointF:
+        angle = (math.pi / 4) * i - math.pi / 2
+        return QPointF(centre + radius * math.cos(angle), centre + radius * math.sin(angle))
+
+    def ring(radius: float) -> QPainterPath:
+        path = QPainterPath(vertex(radius, 0))
+        for i in range(1, 8):
+            path.lineTo(vertex(radius, i))
+        path.closeSubpath()
+        return path
+
+    rays = QPainterPath()
+    for i in range(8):
+        rays.moveTo(vertex(0.42 * size, i))
+        rays.lineTo(vertex(0.25 * size, i))
+    return [ring(0.42 * size), ring(0.25 * size), rays]
+
+
+_MOTIFS = {}
+
+
+def draw_girih(painter: QPainter, rect: QRectF, color: str = "#0e7c7b", max_alpha: float = 0.10, tile: int = 96,
+               anchor: str = "top-right", progress: float = 1.0, reach: float = 1.0) -> None:
+    """Tile the Girih motif from a corner, fading with distance. `progress` 0..1 makes the lines draw themselves in
+    (staggered per tile, like the site's draw-on-scroll). `reach` scales how far the pattern extends."""
+    motif = _MOTIFS.setdefault(tile, _girih_motif(tile))
+    cols = max(1, min(int(rect.width() // tile) + 1, int(7 * reach)))
+    rows = max(1, min(int(rect.height() // tile) + 1, int(5 * reach)))
+    right = anchor.endswith("right")
+    bottom = anchor.startswith("bottom")
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for row in range(rows):
+        for col in range(cols):
+            distance = math.hypot(col / cols, row / rows)
+            alpha = max_alpha * max(0.0, 1.0 - distance / 1.05)
+            if alpha < 0.004:
+                continue
+            tile_progress = max(0.0, min(1.0, progress * 1.6 - (col + row) * 0.07))
+            if tile_progress <= 0:
+                continue
+            x = rect.right() - (col + 1) * tile if right else rect.left() + col * tile
+            y = rect.bottom() - (row + 1) * tile if bottom else rect.top() + row * tile
+            painter.save()
+            painter.translate(x, y)
+            colour = QColor(color)
+            colour.setAlphaF(alpha)
+            for path in motif:
+                pen = QPen(colour, 1.2)
+                if tile_progress < 1.0:
+                    length = path.length()
+                    pen.setDashPattern([max(0.01, length * tile_progress / 1.2), length / 1.2 + 4])
+                painter.setPen(pen)
+                painter.drawPath(path)
+            painter.restore()
+    painter.restore()
+
+
+class GirihBackground(QWidget):
+    """Page background: plain surface colour plus a faint Girih pattern in the top-right corner that draws itself in once."""
+
+    def __init__(self, parent: Optional[QWidget] = None, color: str = "#0e7c7b", alpha: float = 0.075):
+        super().__init__(parent)
+        self._color = color
+        self._alpha = alpha
+        self._progress = 0.0
+        self._played = False
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
+
+    def play(self, duration: int = 2600):
+        """Draw the pattern in (call once when the window first appears)."""
+        if self._played:
+            return
+        self._played = True
+        animation = QVariantAnimation(self)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setDuration(duration)
+        animation.setEasingCurve(QEasingCurve.Type.InOutQuad)
+        animation.valueChanged.connect(self._set_progress)
+        animation.start()
+        self._animation = animation
+
+    def _set_progress(self, value):
+        self._progress = float(value)
+        self.update()
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), QColor(Theme.get_colors().bg_primary))
+        progress = self._progress if self._played else 1.0
+        draw_girih(painter, QRectF(self.rect()), self._color, self._alpha, tile=96, anchor="top-right", progress=progress)
 
 
 # ------------------------------------------------------------------ widgets
@@ -134,27 +235,76 @@ class IconChip(QLabel):
 
 
 class HeroCard(QFrame):
-    """White card with hairline border and a barely-there crescent, like the site's hero sections."""
+    """White card with hairline border, a barely-there crescent and a Girih pattern, like the site's hero sections."""
 
     def __init__(self, parent: Optional[QWidget] = None, radius: int = 20):
         super().__init__(parent)
         self._radius = radius
+        self._progress = 0.0
+        self._played = False
+        self._cache: Optional[QPixmap] = None
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, False)
 
-    def paintEvent(self, _event):
+    def play(self, duration: int = 2600):
+        if self._played:
+            return
+        self._played = True
+        animation = QVariantAnimation(self)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setDuration(duration)
+        animation.setEasingCurve(QEasingCurve.Type.InOutQuad)
+        animation.valueChanged.connect(self._set_progress)
+        animation.finished.connect(self._finish)
+        animation.start()
+        self._animation = animation
+
+    def _set_progress(self, value):
+        self._progress = float(value)
+        self.update()
+
+    def _finish(self):
+        self._progress = 1.0
+        self._cache = None
+        self.update()
+
+    def resizeEvent(self, event):
+        self._cache = None
+        super().resizeEvent(event)
+
+    def _paint_background(self, p: QPainter, rect: QRectF, progress: float):
         c = Theme.get_colors()
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         clip = QPainterPath()
         clip.addRoundedRect(rect, self._radius, self._radius)
         p.setClipPath(clip)
         p.fillPath(clip, QColor(c.bg_secondary))
+        draw_girih(p, rect, c.primary, 0.11, tile=96, anchor="top-right", progress=progress, reach=1.0)
         # crescent-subtle (opacity .08 on the site): large, partly off the top-right corner
-        p.fillPath(crescent_path(rect.right() - 40, rect.top() + 30, 150, bite=0.82, shift=0.30), QColor(26, 26, 26, 14))
+        p.fillPath(crescent_path(rect.right() - 40, rect.top() + 30, 150, bite=0.82, shift=0.30), QColor(26, 26, 26, 12))
         p.setClipping(False)
         p.setPen(QPen(QColor(c.border_light), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRoundedRect(rect, self._radius, self._radius)
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        animating = self._played and self._progress < 1.0
+        if animating:
+            self._paint_background(p, rect, self._progress)
+            return
+        if self._cache is None or self._cache.size() != self.size() * self.devicePixelRatio():
+            dpr = self.devicePixelRatio()
+            cache = QPixmap(int(self.width() * dpr), int(self.height() * dpr))
+            cache.setDevicePixelRatio(dpr)
+            cache.fill(Qt.GlobalColor.transparent)
+            cp = QPainter(cache)
+            cp.setRenderHint(QPainter.RenderHint.Antialiasing)
+            self._paint_background(cp, rect, 1.0)
+            cp.end()
+            self._cache = cache
+        p.drawPixmap(0, 0, self._cache)
 
 
 class OrbitHero(QWidget):
