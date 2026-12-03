@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Job Hunter",
+  "version": "1.0.0",
+  "description": "Send the job listings on the page you're viewing to your Job Hunter desktop app. Only runs when you click the button.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+  "action": {
+    "default_title": "Send jobs to Job Hunter",
+    "default_popup": "popup.html"
+  }
+}

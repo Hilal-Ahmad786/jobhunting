@@ -21,9 +21,13 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem, QHeaderView, QStatusBar, QToolBar, QMessageBox,
     QSystemTrayIcon, QMenu, QProgressBar, QFrame, QTextEdit, QInputDialog, QGridLayout, QScrollArea, QSizePolicy
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from core.utils import telegram_notifier
+from core.ingest.extension_server import ExtensionServer
+from core.ingest.external_jobs import to_jobs
+from core.scrapers.browser_sources import clean_url
+from core.ingest.email_alerts import EmailAlertReader
 from core.utils.inbox_store import InboxStore
 from core.utils.search_history import SearchHistory
 from core.utils.job_matcher import Matcher, MatchProfile, _age_days
@@ -46,6 +50,11 @@ from gui.dialogs.application_tracker_dialog import ApplicationTrackerDialog
 from gui.dialogs.export_dialog import ExportDialog
 from gui.styles.theme import Theme, StyleSheets, get_full_stylesheet
 from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight, get_stitch_stylesheet
+
+
+class _IngestBridge(QObject):
+    """Carries jobs from the extension server thread to the UI thread."""
+    jobs_received = pyqtSignal(list, str, str)
 
 
 class SearchWorker(QThread):
@@ -183,6 +192,9 @@ class MainWindow(QMainWindow):
         self._score_cache = {}
         self._inbox_store = InboxStore()
         self._history = SearchHistory()
+        self._ingest = _IngestBridge()
+        self._extension_server = None
+        self._email_busy = False
         self._current_search_id = None
         self._inbox_refresh_pending = False
         self._tasks = set()
@@ -213,6 +225,8 @@ class MainWindow(QMainWindow):
         self._schedule_inbox_refresh()
         self._backfill_history()
         self._refresh_search_options()
+        self._start_extension_server()
+        self._start_email_timer()
         self._update_stats()
         self._refresh_analytics()
 
@@ -2034,6 +2048,14 @@ class MainWindow(QMainWindow):
         tracker_action.triggered.connect(self._open_application_tracker)
         tools_menu.addAction(tracker_action)
 
+        extension_action = QAction("Browser Extension (Send to app)...", self)
+        extension_action.triggered.connect(self._open_extension_dialog)
+        tools_menu.addAction(extension_action)
+
+        email_action = QAction("Check Email Alerts Now", self)
+        email_action.triggered.connect(lambda: self._check_email_alerts(manual=True))
+        tools_menu.addAction(email_action)
+
         saved_action = QAction("Saved Searches...", self)
         saved_action.triggered.connect(self._open_saved_searches)
         tools_menu.addAction(saved_action)
@@ -2399,6 +2421,113 @@ class MainWindow(QMainWindow):
     def _sync_results_windows(self):
         for window in getattr(self, '_results_windows', []):
             window.sync(self._jobs)
+
+    # ------------------------------------------------------- extension + email ingest
+    def _start_extension_server(self):
+        def on_jobs(jobs, page_url, page_title):          # runs on the server thread
+            known = {clean_url(j.get('url') or '') for j in list(self._jobs)}
+            new = sum(1 for j in jobs if clean_url(j.url) not in known)
+            self._ingest.jobs_received.emit(jobs, page_url, page_title)
+            return new
+        try:
+            self._ingest.jobs_received.connect(self._on_extension_jobs)
+            self._extension_server = ExtensionServer(on_jobs)
+            self._extension_server.start()
+        except OSError as exc:
+            self._extension_server = None
+            self.logger.warning("Extension server not started: %s", exc)
+
+    def _open_extension_dialog(self):
+        from gui.dialogs.extension_dialog import ExtensionDialog
+        ExtensionDialog(self._extension_server, self).exec()
+
+    def _on_extension_jobs(self, jobs, page_url: str, page_title: str):
+        from urllib.parse import urlsplit
+        from datetime import datetime
+        host = (urlsplit(page_url).hostname or "page").removeprefix("www.")
+        added = self._ingest_jobs(jobs, f"\U0001F4CE Clipped: {host} \u00b7 {datetime.now():%H:%M}", 'clip')
+        self._status_label.setText(f"Received {len(jobs)} jobs from your browser ({len(added)} new) \u2013 "
+                                   f"see the Search dropdown on Job Search.")
+
+    def _ingest_jobs(self, job_objs, label: str, kind: str) -> List[Dict]:
+        """Add externally found jobs (extension / email) to results, DB and search history; returns new ones."""
+        record_id = self._history.begin(label, kind)
+        known = {clean_url(j.get('url') or '') for j in self._jobs}     # same job via another channel = same cleaned URL
+        added: List[Dict] = []
+        for job in job_objs:
+            if self.db_manager:
+                try:
+                    job.id = self.db_manager.save_job(job)
+                except Exception as exc:   # noqa: BLE001 - a DB hiccup must not drop the job from the UI
+                    self.logger.warning("Could not save %s: %s", job.title, exc)
+            data = job.to_dict()
+            self._history.add(record_id, data)
+            key = clean_url(data.get('url') or '')
+            if key in known:
+                continue
+            known.add(key)
+            self._jobs.append(data)
+            self._jobs_table.add_job(data)
+            added.append(data)
+        self._history.finish(record_id)
+        if kind == 'email' and added:
+            self._new_urls |= {j.get('url') for j in added}
+            self._jobs_table.set_new_urls(self._new_urls)
+        self._refresh_search_options(select_latest=(kind == 'clip'))
+        self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
+        self._sync_results_windows()
+        self._update_stats()
+        self._schedule_inbox_refresh()
+        return added
+
+    def _start_email_timer(self):
+        self._email_timer = QTimer(self)
+        self._email_timer.setInterval(15 * 60_000)
+        self._email_timer.timeout.connect(lambda: self._check_email_alerts(manual=False))
+        self._email_timer.start()
+        QTimer.singleShot(45_000, lambda: self._check_email_alerts(manual=False))
+
+    def _check_email_alerts(self, manual: bool = False):
+        cfg = self._settings.get('email', {})
+        if not (cfg.get('enabled') and cfg.get('user') and cfg.get('password')):
+            if manual:
+                QMessageBox.information(self, "Email alerts", "Set this up in Settings \u2192 API \u2192 Job-alert emails.")
+            return
+        if self._email_busy:
+            return
+        self._email_busy = True
+        reader = EmailAlertReader(cfg.get('host', 'imap.gmail.com'), cfg['user'], cfg['password'])
+        if manual:
+            self._status_label.setText("Checking your email for job alerts\u2026")
+
+        def operation():
+            try:
+                return reader.check()
+            finally:
+                self._email_busy = False
+        self._run_task(operation, lambda results: self._on_email_results(results, manual))
+
+    def _on_email_results(self, results, manual: bool):
+        all_new: List[Dict] = []
+        for result in results:
+            jobs = to_jobs(result.jobs, via='email')
+            if jobs:
+                all_new += self._ingest_jobs(jobs, result.label, 'email')
+        if not results:
+            if manual:
+                self._status_label.setText("No new job-alert emails.")
+            return
+        self._status_label.setText(f"Email alerts: {len(results)} emails, {len(all_new)} new jobs")
+        if not all_new:
+            return
+        matcher = self._get_matcher()
+        scored = sorted(((matcher.score(j).score, j) for j in all_new), key=lambda t: -t[0])
+        good = [(sc, j) for sc, j in scored if sc >= self._match_profile.min_score]
+        if good:
+            jobs_sorted = [j for _s, j in good]
+            scores = {SeenStore.key(j): sc for sc, j in good}
+            self._notify(telegram_notifier.format_new_jobs("Email alerts", jobs_sorted, scores),
+                         f"{len(good)} new jobs from email", good[0][1].get('title', ''))
 
     # ------------------------------------------------------------------ review inbox
     def _get_matcher(self) -> Matcher:
@@ -2988,6 +3117,8 @@ class MainWindow(QMainWindow):
             self._search_worker.stop()
             self._search_worker.wait()
 
+        if self._extension_server:
+            self._extension_server.stop()
         if self._mobile_companion:
             self._mobile_companion.stop()
         # Save state

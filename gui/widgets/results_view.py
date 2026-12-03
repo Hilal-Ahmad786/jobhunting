@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
     QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 )
 
+from core.scrapers.browser_sources import clean_url
 from core.utils.location_data import normalize
 from gui.styles.theme import StyleSheets, Theme
 
@@ -180,8 +181,10 @@ class JobTableWidget(QTableWidget):
             return False
         if self._new_only and job.get('url') not in self._new_urls:
             return False
-        if self._search_keys is not None and _job_key(job) not in self._search_keys:
-            return False
+        if self._search_keys is not None:
+            key = _job_key(job)
+            if key not in self._search_keys and clean_url(key) not in self._search_keys:
+                return False
         if self._text:
             blob = self._blobs.get(id(job))
             if blob is None:

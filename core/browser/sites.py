@@ -52,7 +52,7 @@ SITES: List[SiteDef] = [
     SiteDef("linkedin", "LinkedIn", "Global", "https://www.linkedin.com/login",
             lambda kw, loc: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(kw)}"
                             f"&location={quote_plus(loc)}&sortBy=DD",
-            r"linkedin\.com/jobs/view/", ("li_at",), ("linkedin.com",),
+            r"linkedin\.com/(comm/)?jobs/view/", ("li_at",), ("linkedin.com",),
             note="Strict about automation: low volume only."),
     SiteDef("indeed", "Indeed", "Global", "https://secure.indeed.com/auth", _indeed,
             r"indeed\.com/(viewjob|rc/clk|pagead/clk)|indeed\.com/.*[?&]jk=", ("CTK", "SHARED_INDEED_CSRF_TOKEN"),

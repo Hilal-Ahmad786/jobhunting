@@ -227,6 +227,12 @@ class SettingsDialog(BaseDialog):
                 'telegram_token': '',
                 'telegram_chat_id': '',
             },
+            'email': {
+                'enabled': False,
+                'host': 'imap.gmail.com',
+                'user': '',
+                'password': '',
+            },
             'scraping': {
                 'enabled_scrapers': ['linkedin', 'indeed', 'glassdoor'],
                 'rate_limit': 2.0,
@@ -614,6 +620,53 @@ class SettingsDialog(BaseDialog):
         tg_layout.addWidget(self._tg_status)
         layout.addWidget(tg_card)
 
+        # Job-alert emails
+        mail_card = self._create_settings_card()
+        mail_layout = QVBoxLayout(mail_card)
+        mail_layout.setContentsMargins(20, 20, 20, 20)
+        mail_layout.setSpacing(10)
+        mail_title = QLabel("Job-alert emails")
+        mail_title.setStyleSheet(f"font-size: 16px; font-weight: 600; color: {c.text_primary};")
+        mail_layout.addWidget(mail_title)
+        mail_desc = QLabel(
+            "Turn on job alerts on LinkedIn, Kariyer.net, Upwork, Indeed\u2026 The app reads those emails every "
+            "15 minutes, adds the jobs to your Inbox and alerts you on Telegram. It only opens mail from job sites, "
+            "read-only (nothing is marked read, moved or deleted), and never keeps the email text.\n"
+            "Gmail: turn on 2-Step Verification, then create an App password at myaccount.google.com/apppasswords.")
+        mail_desc.setWordWrap(True)
+        mail_desc.setStyleSheet(f"color: {c.text_secondary}; font-size: 13px;")
+        mail_layout.addWidget(mail_desc)
+        email_cfg = self._settings.get('email', {})
+        self._mail_enabled = QCheckBox("Read my job-alert emails")
+        self._mail_enabled.setChecked(bool(email_cfg.get('enabled')))
+        self._mail_enabled.setStyleSheet(StyleSheets.get_checkbox_style())
+        mail_layout.addWidget(self._mail_enabled)
+        self._mail_host = QLineEdit(email_cfg.get('host', 'imap.gmail.com'))
+        self._mail_host.setPlaceholderText("IMAP server, e.g. imap.gmail.com")
+        self._mail_host.setStyleSheet(StyleSheets.get_input_style())
+        mail_layout.addWidget(self._mail_host)
+        self._mail_user = QLineEdit(email_cfg.get('user', ''))
+        self._mail_user.setPlaceholderText("Your email address")
+        self._mail_user.setStyleSheet(StyleSheets.get_input_style())
+        mail_layout.addWidget(self._mail_user)
+        self._mail_pass = QLineEdit(email_cfg.get('password', ''))
+        self._mail_pass.setEchoMode(QLineEdit.EchoMode.Password)
+        self._mail_pass.setPlaceholderText("App password (not your normal password)")
+        self._mail_pass.setStyleSheet(StyleSheets.get_input_style())
+        mail_layout.addWidget(self._mail_pass)
+        mail_test = QPushButton("Test connection")
+        mail_test.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        mail_test.clicked.connect(self._email_test)
+        mail_row = QHBoxLayout()
+        mail_row.addWidget(mail_test)
+        mail_row.addStretch()
+        mail_layout.addLayout(mail_row)
+        self._mail_status = QLabel("")
+        self._mail_status.setWordWrap(True)
+        self._mail_status.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
+        mail_layout.addWidget(self._mail_status)
+        layout.addWidget(mail_card)
+
         # Integration tip
         tip_label = QLabel("Tip: You can also set the OPENAI_API_KEY environment variable")
         tip_label.setStyleSheet(f"color: {c.text_muted}; font-size: 12px; font-style: italic;")
@@ -981,6 +1034,21 @@ class SettingsDialog(BaseDialog):
         self._tg_worker = worker
         worker.start()
 
+    def _email_test(self):
+        host, user, password = self._mail_host.text().strip(), self._mail_user.text().strip(), self._mail_pass.text()
+        if not (host and user and password):
+            self._mail_status.setText("Fill in the server, your email and the app password first.")
+            return
+        from core.ingest.email_alerts import EmailAlertReader
+        from gui.workers import TaskWorker
+        self._mail_status.setText("Connecting\u2026")
+        worker = TaskWorker(lambda: EmailAlertReader(host, user, password).test(), self)
+        worker.completed.connect(lambda r: self._mail_status.setText(("\u2713 " if r[0] else "") + r[1]))
+        worker.failed.connect(lambda m: self._mail_status.setText(f"Failed: {m[:140]}"))
+        worker.finished.connect(worker.deleteLater)
+        self._mail_worker = worker
+        worker.start()
+
     def _telegram_detect(self):
         token = self._tg_token.text().strip()
         if not token:
@@ -1097,6 +1165,12 @@ class SettingsDialog(BaseDialog):
             self._settings['api_keys'][key_id] = field.text().strip()
         self._settings['api_keys']['telegram_token'] = self._tg_token.text().strip()
         self._settings['api_keys']['telegram_chat_id'] = self._tg_chat.text().strip()
+        self._settings['email'] = {
+            'enabled': self._mail_enabled.isChecked(),
+            'host': self._mail_host.text().strip() or 'imap.gmail.com',
+            'user': self._mail_user.text().strip(),
+            'password': self._mail_pass.text(),
+        }
 
         # Scraping
         enabled_scrapers = [

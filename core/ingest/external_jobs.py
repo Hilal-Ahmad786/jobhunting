@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Turn jobs reported by the Chrome extension or found in alert emails into normal Job objects."""
+
+import re
+from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
+
+from core.browser.sites import SITES
+from core.database.models import Company, Job, Location
+from core.scrapers.api_sources import infer_job_type, parse_date, strip_html
+from core.scrapers.browser_sources import clean_url
+
+_DOMAIN_TO_NAME = {d: s.name for s in SITES for d in s.domains}
+_EXTRA_NAMES = {"upwork.com": "Upwork", "wellfound.com": "Wellfound", "jooble.org": "Jooble",
+                "remotive.com": "Remotive", "himalayas.app": "Himalayas", "weworkremotely.com": "We Work Remotely",
+                "workable.com": "Workable", "lever.co": "Lever", "greenhouse.io": "Greenhouse"}
+
+
+def source_for_url(url: str) -> str:
+    host = (urlsplit(url).hostname or "").lower()
+    host = host[4:] if host.startswith("www.") else host
+    for domain, name in {**_EXTRA_NAMES, **_DOMAIN_TO_NAME}.items():
+        if host == domain or host.endswith("." + domain):
+            return name
+    return host or "Web"
+
+
+def to_job(item: Dict[str, Any], source: Optional[str] = None, via: str = "extension") -> Optional[Job]:
+    """Validate one reported job. Returns None for anything that doesn't look like a real posting."""
+    title = strip_html(item.get("title"), 200).strip()
+    url = str(item.get("url") or "").strip()
+    if not (3 <= len(title) <= 200) or urlsplit(url).scheme not in ("http", "https"):
+        return None
+    location_text = strip_html(item.get("location"), 120).strip()
+    remote = bool(item.get("remote")) or bool(re.search(r"remote|uzaktan|anywhere", f"{location_text} {title}", re.I))
+    return Job(
+        title=title,
+        company=Company(name=strip_html(item.get("company"), 120).strip() or "Unknown"),
+        location=Location(city=None if (remote and not location_text) else (location_text or None), is_remote=remote),
+        description=strip_html(item.get("description"), 3000),
+        url=clean_url(url),
+        source=source or source_for_url(url),
+        job_type=infer_job_type(title),
+        posted_date=parse_date(item.get("postedDate")),
+        extra_data={"via": via, "source_platform": (source or source_for_url(url)).lower()},
+    )
+
+
+def to_jobs(items: List[Dict[str, Any]], via: str = "extension", limit: int = 300) -> List[Job]:
+    seen, out = set(), []
+    for item in items[:limit]:
+        if not isinstance(item, dict):
+            continue
+        job = to_job(item, via=via)
+        if job and job.url not in seen:
+            seen.add(job.url)
+            out.append(job)
+    return out

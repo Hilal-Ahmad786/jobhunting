@@ -23,3 +23,5 @@ data/seen_jobs.json
 data/inbox_decisions.json
 data/match_profile.json
 data/search_history.json
+data/extension_token.txt
+data/email_seen.json

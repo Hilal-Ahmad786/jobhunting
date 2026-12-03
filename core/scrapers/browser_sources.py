@@ -50,6 +50,12 @@ _NOISE = re.compile(r"^(promoted|easy apply|viewed|actively (hiring|recruiting)|
 def clean_url(url: str) -> str:
     """Strip tracking params but keep the ones that identify the job (jk, currentJobId)."""
     parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        # One canonical form per LinkedIn job (regional host, /comm/ prefix and title slug all vary by channel)
+        match = re.search(r"/jobs/view/(?:[^/?#]*-)?(\d{6,})", parts.path)
+        if match:
+            return f"https://www.linkedin.com/jobs/view/{match.group(1)}"
     keep = [p for p in parts.query.split("&") if p.split("=")[0] in ("jk", "currentJobId", "id", "jobId")]
     return urlunsplit((parts.scheme, parts.netloc, parts.path, "&".join(keep), ""))
 

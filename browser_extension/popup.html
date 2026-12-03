@@ -1,0 +1,42 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 340px; margin: 0; font: 13px -apple-system, "Segoe UI", sans-serif; background: #12121e; color: #e8e8f2; }
+  .wrap { padding: 16px; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  .sub { color: #9a9ab5; font-size: 12px; margin-bottom: 12px; }
+  .status { padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; background: #23233a; }
+  .ok { color: #3ddc97; } .bad { color: #ff7b7b; } .warn { color: #f5b942; }
+  .jobs { max-height: 150px; overflow: auto; margin-bottom: 12px; }
+  .job { padding: 6px 0; border-bottom: 1px solid #2a2a44; }
+  .job b { display: block; font-weight: 600; }
+  .job span { color: #9a9ab5; font-size: 12px; }
+  button { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #6467f2; color: white; font-weight: 600; font-size: 13px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.link { background: none; color: #9a9ab5; font-weight: 400; margin-top: 8px; padding: 4px; text-decoration: underline; }
+  input { width: 100%; box-sizing: border-box; padding: 8px; margin: 4px 0 8px; border-radius: 6px; border: 1px solid #3a3a5c; background: #1b1b2e; color: #e8e8f2; }
+  label { font-size: 12px; color: #9a9ab5; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Send to Job Hunter</h1>
+  <div class="sub" id="site">Reading this page…</div>
+  <div class="status" id="status">Checking connection…</div>
+  <div class="jobs" id="jobs"></div>
+  <button id="send" disabled>Send jobs</button>
+  <button class="link" id="toggle">Connection settings</button>
+  <div id="settings" class="hidden">
+    <label>Token (copy it from the app: Tools → Browser Extension)</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <label>Port</label>
+    <input id="port" type="number" value="8765">
+    <button id="save">Save</button>
+  </div>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>
