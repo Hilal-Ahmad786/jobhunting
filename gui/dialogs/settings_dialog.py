@@ -11,13 +11,14 @@ Provides configuration options with sidebar navigation:
 """
 
 from PyQt6.QtWidgets import (
+    QTimeEdit,
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QLineEdit, QComboBox, QCheckBox, QSpinBox, QGroupBox,
     QStackedWidget, QFileDialog, QListWidget, QListWidgetItem,
     QMessageBox, QFormLayout, QSlider, QFrame, QScrollArea,
     QSizePolicy
 )
-from PyQt6.QtCore import Qt, QSize, pyqtSignal
+from PyQt6.QtCore import Qt, QSize, QTime, pyqtSignal
 from typing import Optional, Dict, Any
 import os
 import json
@@ -625,6 +626,29 @@ class SettingsDialog(BaseDialog):
         self._tg_status.setWordWrap(True)
         self._tg_status.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
         tg_layout.addWidget(self._tg_status)
+
+        # Daily digest
+        digest_cfg = self._settings.get('digest', {})
+        digest_row = QHBoxLayout()
+        self._digest_enabled = QCheckBox("Send me a daily digest at")
+        self._digest_enabled.setChecked(bool(digest_cfg.get('enabled', True)))
+        self._digest_enabled.setStyleSheet(StyleSheets.get_checkbox_style())
+        self._digest_enabled.setToolTip("One Telegram message: jobs to apply to today, follow-ups due, and your top "
+                                        "matches. If the app was closed, it is sent when you next open it.")
+        self._digest_time = QTimeEdit()
+        self._digest_time.setDisplayFormat("HH:mm")
+        self._digest_time.setTime(QTime.fromString(digest_cfg.get('time', '09:00'), "HH:mm"))
+        self._digest_time.setFixedWidth(90)
+        self._digest_time.setStyleSheet(StyleSheets.get_input_style())
+        digest_row.addWidget(self._digest_enabled)
+        digest_row.addWidget(self._digest_time)
+        digest_row.addStretch()
+        tg_layout.addLayout(digest_row)
+        digest_note = QLabel("Includes jobs to apply to, follow-ups due and your top Review Inbox matches. "
+                             "Use Tools \u2192 Send digest now to preview it.")
+        digest_note.setWordWrap(True)
+        digest_note.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
+        tg_layout.addWidget(digest_note)
         layout.addWidget(tg_card)
 
         # Job-alert emails
@@ -1172,6 +1196,10 @@ class SettingsDialog(BaseDialog):
             self._settings['api_keys'][key_id] = field.text().strip()
         self._settings['api_keys']['telegram_token'] = self._tg_token.text().strip()
         self._settings['api_keys']['telegram_chat_id'] = self._tg_chat.text().strip()
+        self._settings['digest'] = {
+            'enabled': self._digest_enabled.isChecked(),
+            'time': self._digest_time.time().toString("HH:mm"),
+        }
         self._settings['email'] = {
             'enabled': self._mail_enabled.isChecked(),
             'host': self._mail_host.text().strip() or 'imap.gmail.com',

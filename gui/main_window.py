@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject, QSize
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from core.utils import telegram_notifier
+from datetime import datetime
 from core.ingest.autosearch_plan import AutoSearchPlan
 from core.ingest.extension_server import ExtensionServer
 from core.ingest.external_jobs import to_jobs
@@ -50,6 +51,8 @@ from gui.dialogs.settings_dialog import SettingsDialog
 from gui.dialogs.profile_wizard import ProfileWizard
 from gui.dialogs.cv_optimizer_dialog import CVOptimizerDialog
 from gui.dialogs.application_tracker_dialog import ApplicationTrackerDialog
+from core.utils.digest import (apply_by_date, apply_reminders, format_digest, is_due, load_last_sent,
+                               save_last_sent)
 from gui.dialogs.export_dialog import ExportDialog
 from gui.styles.theme import Theme, StyleSheets, get_full_stylesheet
 from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight, get_stitch_stylesheet
@@ -235,6 +238,7 @@ class MainWindow(QMainWindow):
         self._refresh_search_options()
         self._start_extension_server()
         self._start_email_timer()
+        self._start_digest_timer()
         self._update_stats()
         self._refresh_analytics()
 
@@ -1998,6 +2002,10 @@ class MainWindow(QMainWindow):
         saved_action.triggered.connect(self._open_saved_searches)
         tools_menu.addAction(saved_action)
 
+        digest_action = QAction("Send digest now (Telegram)", self)
+        digest_action.triggered.connect(lambda: self._maybe_send_digest(manual=True))
+        tools_menu.addAction(digest_action)
+
         accounts_action = QAction("Connect Accounts...", self)
         accounts_action.triggered.connect(self._open_connect_accounts)
         tools_menu.addAction(accounts_action)
@@ -2482,6 +2490,53 @@ class MainWindow(QMainWindow):
         self._schedule_inbox_refresh()
         return added
 
+    # ------------------------------------------------------------------ daily digest
+    def _start_digest_timer(self):
+        self._digest_timer = QTimer(self)
+        self._digest_timer.setInterval(60_000)
+        self._digest_timer.timeout.connect(lambda: self._maybe_send_digest(manual=False))
+        self._digest_timer.start()
+        QTimer.singleShot(45_000, lambda: self._maybe_send_digest(manual=False))   # catch up after launch
+
+    def _build_digest(self) -> str:
+        items, _hidden = self._inbox_candidates()
+        top = [(job, result.score) for job, result in items[:10]]
+        followups = []
+        if self.followup_tracker:
+            try:
+                followups = [(e.company, e.role) for e in self.followup_tracker.get_due_followups()]
+            except Exception:   # noqa: BLE001 - the digest must never fail because of the tracker DB
+                self.logger.exception("follow-up lookup failed")
+        return format_digest(top, len(items), apply_reminders(self._applications), followups)
+
+    def _maybe_send_digest(self, manual: bool = False):
+        cfg = self._settings.get('digest', {})
+        if not manual:
+            if not cfg.get('enabled', True) or not is_due(datetime.now(), cfg.get('time', '09:00'), load_last_sent()):
+                return
+        text = self._build_digest()
+        today = datetime.now().date().isoformat()
+        if not text:
+            if manual:
+                self._status_label.setText("Nothing to put in a digest right now (no matches or reminders)")
+            else:
+                save_last_sent(today)
+            return
+        if not telegram_notifier.configured():
+            if manual:
+                self._status_label.setText("Set up Telegram in Settings to receive the digest")
+            return
+
+        def done(result):
+            ok, error = result
+            if ok:
+                if not manual:
+                    save_last_sent(today)
+                self._status_label.setText("Daily digest sent to Telegram")
+            else:
+                self._status_label.setText(f"Digest failed: {error[:100]} (will retry)")
+        self._run_task(lambda: telegram_notifier.send_message(text), done)
+
     def _start_email_timer(self):
         self._email_timer = QTimer(self)
         self._email_timer.setInterval(15 * 60_000)
@@ -2551,8 +2606,8 @@ class MainWindow(QMainWindow):
         for i, card in enumerate(getattr(self, '_dash_cards', [])):
             fade_in(card, 420, delay=120 + i * 80)
 
-    def _refresh_inbox(self):
-        self._inbox_refresh_pending = False
+    def _inbox_candidates(self):
+        """(items, hidden): undecided jobs that pass the match settings, best first."""
         matcher, profile = self._get_matcher(), self._match_profile
         items, hidden = [], 0
         for job in self._jobs:
@@ -2571,6 +2626,12 @@ class MainWindow(QMainWindow):
                 continue
             items.append((job, result))
         items.sort(key=lambda pair: -pair[1].score)
+        return items, hidden
+
+    def _refresh_inbox(self):
+        self._inbox_refresh_pending = False
+        profile = self._match_profile
+        items, hidden = self._inbox_candidates()
         hint = (f"{hidden} lower-scoring or older jobs are hidden (min match {profile.min_score}%). "
                 "Change this in Match settings." if hidden else "")
         self._inbox.set_user_skills(self._user_profile.get('skills', []))
@@ -2881,6 +2942,11 @@ class MainWindow(QMainWindow):
             'applied_date': None,
             'timeline': [],
             'notes': '',
+            'url': job.get('url', ''),
+            'source': job.get('source', ''),
+            'match_score': getattr(self._score_cache.get(SeenStore.key(job)), 'score', None),
+            'apply_by': apply_by_date(),
+            'next_step': f"Apply by {apply_by_date()}",
         })
         self._persist_applications()
         self._update_stats()

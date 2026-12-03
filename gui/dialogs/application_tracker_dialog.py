@@ -637,6 +637,9 @@ class ApplicationTrackerDialog(BaseDialog):
         if new_status == 'applied' and not self._selected_app.get('applied_date'):
             from datetime import datetime
             self._selected_app['applied_date'] = datetime.now().isoformat()
+        if new_status == 'applied':
+            self._selected_app['next_step'] = 'Wait for a response (follow-up reminder is automatic)'
+            self._selected_app.pop('apply_by', None)
 
         # Refresh views
         self._populate_table()
