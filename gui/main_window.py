@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
 from gui.widgets.flow_layout import FlowLayout
+from gui.widgets.results_view import JobTableWidget, ResultsView, ResultsWindow
 from typing import Optional, List, Dict, Any
 
 # GUI imports
@@ -138,109 +139,6 @@ class SearchWorker(QThread):
     def stop(self):
         """Stop the search"""
         self._running = False
-
-
-class JobTableWidget(QTableWidget):
-    """Enhanced job listing table"""
-
-    job_selected = pyqtSignal(dict)
-    job_double_clicked = pyqtSignal(dict)
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._jobs = []
-
-        self.setColumnCount(6)
-        self.setHorizontalHeaderLabels([
-            "Title", "Company", "Location", "Salary", "Source", "Posted"
-        ])
-
-        self.setAlternatingRowColors(True)
-        self.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.setStyleSheet(StyleSheets.get_table_style())
-
-        self.verticalHeader().setVisible(False)
-        self.setWordWrap(False)
-        self.setTextElideMode(Qt.TextElideMode.ElideRight)
-        self.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.setHorizontalScrollMode(QTableWidget.ScrollMode.ScrollPerPixel)
-
-        header = self.horizontalHeader()
-        header.setStretchLastSection(False)
-        header.setMinimumSectionSize(70)
-        for col, width in ((0, 230), (1, 150), (2, 120), (3, 100), (4, 90), (5, 100)):
-            header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
-            header.resizeSection(col, width)
-
-        self.itemClicked.connect(self._on_item_clicked)
-        self.itemDoubleClicked.connect(self._on_item_double_clicked)
-
-    def set_jobs(self, jobs: List[Dict]):
-        """Set jobs to display"""
-        self._jobs = list(jobs)
-        self.setRowCount(len(jobs))
-
-        for row, job in enumerate(jobs):
-            self.setItem(row, 0, QTableWidgetItem(job.get('title', 'Unknown')))
-
-            company = job.get('company', {})
-            company_name = company.get('name', 'Unknown') if isinstance(company, dict) else str(company)
-            self.setItem(row, 1, QTableWidgetItem(company_name))
-
-            location = job.get('location', {})
-            if isinstance(location, dict):
-                loc_str = location.get('city', '') or ('Remote' if location.get('is_remote') else 'Unknown')
-            else:
-                loc_str = str(location) if location else 'Unknown'
-            self.setItem(row, 2, QTableWidgetItem(loc_str))
-
-            salary = job.get('salary', {})
-            if isinstance(salary, dict) and salary.get('min_amount'):
-                sal_str = f"{salary.get('min_amount', 0):,.0f} {salary.get('currency', '')}/{salary.get('period', 'year')}"
-            else:
-                sal_str = 'Not specified'
-            self.setItem(row, 3, QTableWidgetItem(sal_str))
-
-            self.setItem(row, 4, QTableWidgetItem(job.get('source', 'Unknown')))
-
-            posted = job.get('posted_date')
-            if posted:
-                if hasattr(posted, 'strftime'):
-                    posted_str = posted.strftime('%Y-%m-%d')
-                else:
-                    posted_str = str(posted)[:10]
-            else:
-                posted_str = '--'
-            self.setItem(row, 5, QTableWidgetItem(posted_str))
-
-    def add_job(self, job: Dict):
-        """Add a single job"""
-        self._jobs.append(job)
-        self.set_jobs(self._jobs)
-
-    def get_selected_job(self) -> Optional[Dict]:
-        """Get currently selected job"""
-        row = self.currentRow()
-        if 0 <= row < len(self._jobs):
-            return self._jobs[row]
-        return None
-
-    def _on_item_clicked(self, item):
-        """Handle item click"""
-        job = self.get_selected_job()
-        if job:
-            self.job_selected.emit(job)
-
-    def _on_item_double_clicked(self, item):
-        """Handle double click"""
-        job = self.get_selected_job()
-        if job:
-            self.job_double_clicked.emit(job)
-
-    def get_jobs(self) -> List[Dict]:
-        """Get all jobs"""
-        return self._jobs.copy()
 
 
 class MainWindow(QMainWindow):
@@ -874,6 +772,7 @@ class MainWindow(QMainWindow):
 
         # Search bar - Stitch style compact search
         self._search_widget = AdvancedSearchWidget(expanded=False)
+        self._jobs_header_layout = header_layout
         self._search_widget.search_requested.connect(self._start_search)
         layout.addWidget(self._search_widget)
 
@@ -957,61 +856,44 @@ class MainWindow(QMainWindow):
         ats_btn.clicked.connect(self._run_ats_scan)
         list_header.addWidget(ats_btn)
 
-        # Sort dropdown placeholder
-        sort_btn = QPushButton("Sort by: Relevance ▾")
-        sort_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        sort_btn.setStyleSheet(f"""
+        header_btn_css = f"""
             QPushButton {{
                 background-color: transparent;
                 border: 1px solid {c.border_light};
                 border-radius: 6px;
-                padding: 6px 12px;
+                padding: 6px 10px;
                 color: {c.text_secondary};
                 font-size: 12px;
             }}
             QPushButton:hover {{
                 background-color: {c.bg_hover};
+                border-color: {c.primary};
+                color: {c.primary};
             }}
-        """)
-        sort_btn.clicked.connect(self._sort_jobs)
-        list_header.addWidget(sort_btn)
+        """
+        popout_btn = QPushButton("\u29c9 Open in window")
+        popout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        popout_btn.setToolTip("Open the results in a separate window")
+        popout_btn.setStyleSheet(header_btn_css)
+        popout_btn.clicked.connect(self._open_results_window)
+        list_header.addWidget(popout_btn)
+
+        self._expand_btn = QPushButton("\u2922 Expand")
+        self._expand_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._expand_btn.setToolTip("Hide the search form so the results fill the page")
+        self._expand_btn.setStyleSheet(header_btn_css)
+        self._expand_btn.clicked.connect(self._toggle_results_expanded)
+        list_header.addWidget(self._expand_btn)
 
         list_layout.addLayout(list_header)
 
-        # Jobs table with modern styling
-        self._jobs_table = JobTableWidget()
+        # Interactive results: filter box, source/type/remote filters, sort, live count
+        self._jobs_table = ResultsView()
         self._jobs_table.job_selected.connect(self._on_job_selected)
         self._jobs_table.job_double_clicked.connect(self._on_job_double_clicked)
-        self._jobs_table.setStyleSheet(f"""
-            QTableWidget {{
-                background-color: transparent;
-                border: none;
-                gridline-color: {c.border_light};
-            }}
-            QTableWidget::item {{
-                padding: 12px 8px;
-                border-bottom: 1px solid {c.border_light};
-            }}
-            QTableWidget::item:selected {{
-                background-color: rgba(100, 103, 242, 0.15);
-                color: {c.text_primary};
-            }}
-            QTableWidget::item:hover {{
-                background-color: {c.bg_hover};
-            }}
-            QHeaderView::section {{
-                background-color: {c.bg_tertiary};
-                color: {c.text_secondary};
-                padding: 12px 8px;
-                border: none;
-                font-weight: 600;
-                font-size: 11px;
-                text-transform: uppercase;
-                letter-spacing: 0.5px;
-            }}
-        """)
         list_layout.addWidget(self._jobs_table)
 
+        self._results_splitter = splitter
         splitter.addWidget(list_container)
 
         # Job details panel - Stitch style
@@ -2377,6 +2259,33 @@ class MainWindow(QMainWindow):
         self._jobs.sort(key=key, reverse=choice != 'Title')
         self._jobs_table.set_jobs(self._jobs)
 
+    def _toggle_results_expanded(self):
+        """Hide the search form so the results fill the page (and restore)"""
+        expanded = not getattr(self, '_results_expanded', False)
+        self._results_expanded = expanded
+        self._search_widget.setVisible(not expanded)
+        self._expand_btn.setText("\u2921 Collapse" if expanded else "\u2922 Expand")
+        self._expand_btn.setToolTip("Show the search form again" if expanded
+                                    else "Hide the search form so the results fill the page")
+
+    def _open_results_window(self):
+        """Pop the results out into their own window (synced with the main search)"""
+        windows = getattr(self, '_results_windows', None)
+        if windows is None:
+            windows = self._results_windows = []
+        window = ResultsWindow(self._jobs, self._user_profile.get('skills'))
+        window.apply_clicked.connect(self._on_apply_job)
+        window.bookmark_clicked.connect(self._on_bookmark_job)
+        window.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
+        window.closed.connect(lambda w: windows.remove(w) if w in windows else None)
+        windows.append(window)
+        window.show()
+        window.raise_()
+
+    def _sync_results_windows(self):
+        for window in getattr(self, '_results_windows', []):
+            window.sync(self._jobs)
+
     def _on_job_found(self, job: Dict):
         """Handle job found during search"""
         if any(existing.get('url') == job.get('url') for existing in self._jobs):
@@ -2384,6 +2293,7 @@ class MainWindow(QMainWindow):
         self._jobs.append(job)
         self._jobs_table.add_job(job)
         self._jobs_count_label.setText(f"{len(self._jobs)} jobs")
+        self._sync_results_windows()
 
     def _on_search_completed(self, jobs: List[Dict]):
         """Handle search completed"""
