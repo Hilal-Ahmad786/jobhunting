@@ -50,7 +50,7 @@ class SettingsNavButton(QPushButton):
                     padding: 0 16px;
                     border: none;
                     border-radius: 10px;
-                    background-color: rgba(100, 103, 242, 0.15);
+                    background-color: rgba(14, 124, 123, 0.15);
                     color: {c.primary};
                     font-size: 14px;
                     font-weight: 600;
@@ -347,9 +347,11 @@ class SettingsDialog(BaseDialog):
         theme_row.addStretch()
 
         self._theme_combo = QComboBox()
-        self._theme_combo.addItems(["Dark", "Light"])
-        current_theme = self._settings['display'].get('theme', 'dark')
-        self._theme_combo.setCurrentText(current_theme.capitalize())
+        self._theme_combo.addItem("Paksoft (default)", "paksoft")
+        self._theme_combo.addItem("Dark", "dark")
+        self._theme_combo.addItem("Light", "light")
+        current_theme = self._settings['display'].get('theme_choice', 'paksoft')
+        self._theme_combo.setCurrentIndex(max(0, self._theme_combo.findData(current_theme)))
         self._theme_combo.setStyleSheet(StyleSheets.get_combobox_style())
         self._theme_combo.setFixedWidth(150)
         theme_row.addWidget(self._theme_combo)
@@ -1189,7 +1191,7 @@ class SettingsDialog(BaseDialog):
         self._settings['notifications']['email_address'] = self._email_input.text().strip()
 
         # Display
-        self._settings['display']['theme'] = self._theme_combo.currentText().lower()
+        self._settings['display']['theme_choice'] = self._theme_combo.currentData()
         self._settings['display']['font_size'] = self._font_size_spin.value()
         self._settings['display']['compact_mode'] = self._compact_mode.toggle.isChecked()
         self._settings['display']['show_salary'] = self._show_salary.toggle.isChecked()

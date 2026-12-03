@@ -35,6 +35,8 @@ from core.utils.job_matcher import Matcher, MatchProfile, _age_days
 from core.utils.saved_searches import SavedSearchStore, SeenStore, scheduled_sources
 from gui.widgets.flow_layout import FlowLayout
 from gui.widgets.inbox_page import InboxPage
+from gui.widgets.brand_widgets import PageHeader, IconChip, HeroCard, OrbitHero, fade_in, section_label
+from gui.styles import icons
 from gui.widgets.results_view import JobTableWidget, ResultsView, ResultsWindow
 from typing import Optional, List, Dict, Any
 
@@ -226,6 +228,7 @@ class MainWindow(QMainWindow):
         # Load saved state
         self._load_state()
         self._start_alert_scheduler()
+        QTimer.singleShot(200, self._animate_dashboard)
         self._schedule_inbox_refresh()
         self._backfill_history()
         self._refresh_search_options()
@@ -352,128 +355,83 @@ class MainWindow(QMainWindow):
 
         c = Theme.get_colors()
 
-        # Header section with greeting
-        header_widget = QWidget()
-        header_widget.setStyleSheet("background: transparent;")
-        header_layout = QHBoxLayout(header_widget)
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.setSpacing(16)
-
-        greeting_container = QWidget()
-        greeting_container.setStyleSheet("background: transparent;")
-        greeting_layout = QVBoxLayout(greeting_container)
-        greeting_layout.setContentsMargins(0, 0, 0, 0)
-        greeting_layout.setSpacing(4)
-
-        # Time-based greeting
+        # Hero: overline + light display heading on the left, the services-page orbit animation on the right
         hour = datetime.now().hour
-        if hour < 12:
-            greeting_text = "Good morning"
-        elif hour < 17:
-            greeting_text = "Good afternoon"
-        else:
-            greeting_text = "Good evening"
-
+        greeting_text = "Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening"
         user_name = self._user_profile.get('name', 'there')
-        title = QLabel(f"{greeting_text}, {user_name}!")
-        title.setStyleSheet(f"""
-            font-size: 28px;
-            font-weight: 700;
-            color: {c.text_primary};
-            letter-spacing: -0.5px;
-        """)
-        greeting_layout.addWidget(title)
 
-        subtitle = QLabel("Track your job search progress and discover opportunities")
-        subtitle.setStyleSheet(f"color: {c.text_secondary}; font-size: 15px;")
-        greeting_layout.addWidget(subtitle)
+        hero = HeroCard()
+        hero_layout = QHBoxLayout(hero)
+        hero_layout.setContentsMargins(40, 34, 24, 34)
+        hero_layout.setSpacing(24)
 
-        header_layout.addWidget(greeting_container)
-        header_layout.addStretch()
+        hero_left = QVBoxLayout()
+        hero_left.setSpacing(14)
+        self._dash_header = PageHeader(
+            f"Dashboard  \u00b7  {datetime.now().strftime('%A, %B %d')}",
+            f"{greeting_text},", accent=f"{user_name}.",
+            subtitle="Your job search on autopilot: new matches ranked, alerts on Telegram, one decision at a time.")
+        hero_left.addWidget(self._dash_header)
+        self._hero_status = QLabel("")
+        self._hero_status.setStyleSheet(f"color: {c.primary}; font-size: 14px; font-weight: 600; background: transparent;")
+        hero_left.addWidget(self._hero_status)
+        hero_buttons = QHBoxLayout()
+        hero_buttons.setSpacing(12)
+        review_btn = QPushButton("  Review Inbox")
+        review_btn.setIcon(icons.icon("InboxArrowDown", "#ffffff", 18, 1.7))
+        review_btn.setStyleSheet(StyleSheets.get_button_style("primary"))
+        review_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        review_btn.clicked.connect(lambda: self._on_navigation_changed('inbox'))
+        search_btn = QPushButton("  Start Search")
+        search_btn.setIcon(icons.icon("MagnifyingGlass", c.text_primary, 18, 1.7))
+        search_btn.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        search_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        search_btn.clicked.connect(lambda: self._on_navigation_changed('jobs'))
+        hero_buttons.addWidget(review_btn)
+        hero_buttons.addWidget(search_btn)
+        hero_buttons.addStretch()
+        hero_left.addLayout(hero_buttons)
+        hero_left.addStretch()
+        hero_layout.addLayout(hero_left, 5)
+        hero_layout.addWidget(OrbitHero(), 4)
+        hero.setMinimumHeight(340)
+        layout.addWidget(hero)
 
-        # Date display
-        date_label = QLabel(datetime.now().strftime("%A, %B %d"))
-        date_label.setStyleSheet(f"""
-            color: {c.text_muted};
-            font-size: 14px;
-            padding: 8px 16px;
-            background-color: {c.bg_secondary};
-            border-radius: 8px;
-            border: 1px solid {c.border_light};
-        """)
-        header_layout.addWidget(date_label)
+        layout.addWidget(section_label("Quick actions"))
 
-        layout.addWidget(header_widget)
-
-        # Quick action cards - Stitch style grid
-        actions_label = QLabel("Quick Actions")
-        actions_label.setStyleSheet(f"""
-            color: {c.text_primary};
-            font-size: 18px;
-            font-weight: 600;
-        """)
-        layout.addWidget(actions_label)
+        # Action cards data (Heroicons, as on the services pages)
+        action_cards = [
+            {'hero': 'MagnifyingGlass', 'title': 'Start Search', 'desc': 'Find your next opportunity',
+             'color': c.primary, 'action': lambda: self._on_navigation_changed('jobs')},
+            {'hero': 'Sparkles', 'title': 'Optimize CV', 'desc': 'AI-powered resume help',
+             'color': c.accent, 'action': self._open_cv_optimizer},
+            {'hero': 'Briefcase', 'title': 'Track Apps', 'desc': 'Monitor applications',
+             'color': c.info, 'action': self._open_application_tracker},
+            {'hero': 'ChartPie', 'title': 'Analytics', 'desc': 'View your insights',
+             'color': c.warning, 'action': lambda: self._on_navigation_changed('analytics')},
+            {'hero': 'ArrowPath', 'title': 'Pipeline', 'desc': 'Batch process job URLs',
+             'color': c.primary_hover, 'action': lambda: self._on_navigation_changed('pipeline')},
+            {'hero': 'AcademicCap', 'title': 'Interview Prep', 'desc': 'STAR stories & company intel',
+             'color': c.text_secondary, 'action': lambda: self._on_navigation_changed('interview')},
+        ]
 
         actions_grid = QGridLayout()
         actions_grid.setSpacing(16)
         for _col in range(3):
             actions_grid.setColumnStretch(_col, 1)
 
-        # Action cards data
-        action_cards = [
-            {
-                'icon': '⌕',
-                'title': 'Start Search',
-                'desc': 'Find your next opportunity',
-                'color': c.primary,
-                'action': lambda: self._on_navigation_changed('jobs')
-            },
-            {
-                'icon': '✦',
-                'title': 'Optimize CV',
-                'desc': 'AI-powered resume help',
-                'color': c.accent,
-                'action': self._open_cv_optimizer
-            },
-            {
-                'icon': '◫',
-                'title': 'Track Apps',
-                'desc': 'Monitor applications',
-                'color': c.success,
-                'action': self._open_application_tracker
-            },
-            {
-                'icon': '◔',
-                'title': 'Analytics',
-                'desc': 'View your insights',
-                'color': c.info,
-                'action': lambda: self._on_navigation_changed('analytics')
-            },
-            {
-                'icon': '⟳',
-                'title': 'Pipeline',
-                'desc': 'Batch process job URLs',
-                'color': c.warning,
-                'action': lambda: self._on_navigation_changed('pipeline')
-            },
-            {
-                'icon': '▶',
-                'title': 'Interview Prep',
-                'desc': 'STAR stories & company intel',
-                'color': '#10b981',
-                'action': lambda: self._on_navigation_changed('interview')
-            },
-        ]
 
+        self._dash_cards = []
         for _idx, card_data in enumerate(action_cards):
             card = self._create_action_card(
-                card_data['icon'],
+                card_data['hero'],
                 card_data['title'],
                 card_data['desc'],
                 card_data['color'],
                 card_data['action']
             )
             actions_grid.addWidget(card, _idx // 3, _idx % 3)
+            self._dash_cards.append(card)
 
         layout.addLayout(actions_grid)
 
@@ -488,13 +446,7 @@ class MainWindow(QMainWindow):
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(16)
 
-        activity_header = QLabel("Recent Activity")
-        activity_header.setStyleSheet(f"""
-            color: {c.text_primary};
-            font-size: 18px;
-            font-weight: 600;
-        """)
-        left_layout.addWidget(activity_header)
+        left_layout.addWidget(section_label("Recent activity"))
 
         # Activity card
         activity_card = QFrame()
@@ -545,13 +497,7 @@ class MainWindow(QMainWindow):
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.setSpacing(16)
 
-        insights_header = QLabel("Job Market Insights")
-        insights_header.setStyleSheet(f"""
-            color: {c.text_primary};
-            font-size: 18px;
-            font-weight: 600;
-        """)
-        right_layout.addWidget(insights_header)
+        right_layout.addWidget(section_label("Job market insights"))
 
         # Insights card
         insights_card = QFrame()
@@ -584,7 +530,7 @@ class MainWindow(QMainWindow):
         for skill in trending_skills:
             skill_tag = QLabel(skill)
             skill_tag.setStyleSheet(f"""
-                background-color: rgba(100, 103, 242, 0.15);
+                background-color: rgba(14, 124, 123, 0.15);
                 color: {c.primary};
                 padding: 6px 12px;
                 border-radius: 6px;
@@ -662,64 +608,38 @@ class MainWindow(QMainWindow):
 
         return page
 
-    def _create_action_card(self, icon: str, title: str, desc: str, color: str, action) -> QFrame:
-        """Create a quick action card - Stitch style"""
+    def _create_action_card(self, icon_name: str, title: str, desc: str, color: str, action) -> QFrame:
+        """Quick action card: tinted Heroicon chip, title, description (hairline border, turquoise on hover)"""
         c = Theme.get_colors()
-
         card = QFrame()
+        card.setObjectName("action_card_item")
         card.setCursor(Qt.CursorShape.PointingHandCursor)
         card.setStyleSheet(f"""
-            .QFrame {{
+            QFrame#action_card_item {{
                 background-color: {c.bg_secondary};
                 border: 1px solid {c.border_light};
                 border-radius: 16px;
-                padding: 20px;
             }}
-            .QFrame:hover {{
-                border-color: {color}60;
-                background-color: {c.bg_hover};
+            QFrame#action_card_item:hover {{
+                border-color: {color};
+                background-color: {c.card_hover};
             }}
         """)
-        card.setMinimumHeight(140)
-
+        card.setMinimumHeight(132)
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout.setContentsMargins(22, 20, 22, 20)
+        layout.setSpacing(10)
 
-        # Icon
-        icon_label = QLabel(icon)
-        icon_label.setStyleSheet(f"""
-            font-size: 28px;
-            color: {color};
-            background: transparent;
-        """)
-        layout.addWidget(icon_label)
-
-        # Title
+        layout.addWidget(IconChip(icon_name, color, 44, 22), alignment=Qt.AlignmentFlag.AlignLeft)
         title_label = QLabel(title)
-        title_label.setStyleSheet(f"""
-            font-size: 16px;
-            font-weight: 600;
-            color: {c.text_primary};
-            background: transparent;
-        """)
+        title_label.setStyleSheet(f"font-size: 16px; font-weight: 600; color: {c.text_primary}; background: transparent; border: none;")
         layout.addWidget(title_label)
-
-        # Description
         desc_label = QLabel(desc)
         desc_label.setWordWrap(True)
-        desc_label.setStyleSheet(f"""
-            font-size: 13px;
-            color: {c.text_secondary};
-            background: transparent;
-        """)
+        desc_label.setStyleSheet(f"font-size: 13px; color: {c.text_secondary}; background: transparent; border: none;")
         layout.addWidget(desc_label)
-
         layout.addStretch()
-
-        # Make card clickable
         card.mousePressEvent = lambda e: action()
-
         return card
 
     def _create_activity_item(self, icon: str, title: str, desc: str, time: str, color: str) -> QWidget:
@@ -1206,7 +1126,7 @@ class MainWindow(QMainWindow):
         # Pro badge
         pro_badge = QLabel("✦ AI-Powered")
         pro_badge.setStyleSheet(f"""
-            background-color: rgba(139, 92, 246, 0.15);
+            background-color: rgba(196, 87, 46, 0.15);
             color: {c.accent};
             padding: 6px 12px;
             border-radius: 6px;
@@ -1317,8 +1237,8 @@ class MainWindow(QMainWindow):
         right_col.setStyleSheet(f"""
             .QFrame {{
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-                    stop:0 rgba(100, 103, 242, 0.15),
-                    stop:1 rgba(139, 92, 246, 0.15));
+                    stop:0 rgba(14, 124, 123, 0.15),
+                    stop:1 rgba(196, 87, 46, 0.15));
                 border: 1px solid {c.primary}40;
                 border-radius: 16px;
             }}
@@ -1585,7 +1505,7 @@ class MainWindow(QMainWindow):
         header.addWidget(title)
 
         badge = QLabel("▶ STAR Stories")
-        badge.setStyleSheet(f"background:rgba(16,185,129,0.15);color:#10b981;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;")
+        badge.setStyleSheet(f"background:rgba(14,124,123,0.15);color:#0e7c7b;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;")
         header.addWidget(badge)
         header.addStretch()
 
@@ -2162,11 +2082,9 @@ class MainWindow(QMainWindow):
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setBrush(QColor("#6467f2"))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawRoundedRect(4, 4, 56, 56, 14, 14)
         painter.end()
-        self._tray_icon.setIcon(QIcon(pixmap))
+        from gui.styles import brand
+        self._tray_icon.setIcon(brand.app_icon())
 
         # Tray menu
         tray_menu = QMenu()
@@ -2324,7 +2242,12 @@ class MainWindow(QMainWindow):
             'inbox': 8,
         }
         index = section_map.get(section, 1)
+        previous = self._stack.currentIndex()
         self._stack.setCurrentIndex(index)
+        if index != previous:
+            fade_in(self._stack.currentWidget(), 320)          # site-style fade between pages
+            if section == 'dashboard':
+                self._animate_dashboard()
         self._sidebar.set_current_section(section)
 
         # Refresh data-driven pages when activated
@@ -2594,6 +2517,11 @@ class MainWindow(QMainWindow):
             self._inbox_refresh_pending = True
             QTimer.singleShot(400, self._refresh_inbox)
 
+    def _animate_dashboard(self):
+        """Cards enter one after another (the site's staggered fade-in)."""
+        for i, card in enumerate(getattr(self, '_dash_cards', [])):
+            fade_in(card, 420, delay=120 + i * 80)
+
     def _refresh_inbox(self):
         self._inbox_refresh_pending = False
         matcher, profile = self._get_matcher(), self._match_profile
@@ -2619,6 +2547,10 @@ class MainWindow(QMainWindow):
         self._inbox.set_user_skills(self._user_profile.get('skills', []))
         self._inbox.set_items(items, hint)
         self._sidebar.update_badge('inbox', len(items))
+        if hasattr(self, '_hero_status'):
+            self._hero_status.setText(
+                f"{len(items)} job{'s' if len(items) != 1 else ''} waiting in your Review Inbox" if items
+                else "Your Review Inbox is clear")
 
     def _inbox_decided(self, job: Dict, status: str, message: str, reason: str = ""):
         self._inbox_store.decide(job, status, reason)
@@ -2956,9 +2888,14 @@ class MainWindow(QMainWindow):
             if item.widget():
                 item.widget().deleteLater()
         for application in self._applications[-5:][::-1]:
-            self._activity_container.addWidget(QLabel(f"{application.get('job_title', '')}: {application.get('status', 'draft')}"))
+            line = QLabel(f"{application.get('job_title', '')}: {application.get('status', 'draft')}")
+            line.setWordWrap(True)
+            line.setMaximumWidth(520)
+            self._activity_container.addWidget(line)
         if not self._applications:
-            self._activity_container.addWidget(QLabel("No application activity recorded yet."))
+            empty_line = QLabel("No application activity recorded yet.")
+            empty_line.setStyleSheet(f"color: {Theme.get_colors().text_muted};")
+            self._activity_container.addWidget(empty_line)
         bookmarks = sum(1 for j in self._jobs if j.get('is_bookmarked'))
         interviews = sum(1 for a in self._applications if 'interview' in a.get('status', '').lower())
 
@@ -3027,7 +2964,8 @@ class MainWindow(QMainWindow):
         if search_widget:
             search_widget.refresh_source_availability()
         # Apply theme
-        theme = settings.get('display', {}).get('theme', 'light')
+        # 'theme' was a leftover default ("dark"); only an explicit choice (theme_choice) overrides the Paksoft look
+        theme = settings.get('display', {}).get('theme_choice', 'paksoft')
         Theme.set_theme(theme)
         self.setStyleSheet(get_full_stylesheet())
 
@@ -3193,7 +3131,11 @@ def create_application() -> QApplication:
     app.setApplicationVersion("1.0.0")
     app.setOrganizationName("JobHunterBot")
 
-    # Apply Stitch global stylesheet
+    # Paksoft look (same design language, font and logo as paksofts.com)
+    from gui.styles import brand
+    Theme.set_theme("paksoft")
+    brand.apply_app_font(app)
+    app.setWindowIcon(brand.app_icon())
     app.setStyleSheet(get_stitch_stylesheet())
 
     return app

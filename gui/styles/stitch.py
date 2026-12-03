@@ -102,6 +102,24 @@ class Colors:
     # Overlay
     overlay = "rgba(0, 0, 0, 0.6)"
 
+    @classmethod
+    def sync(cls, palette):
+        """Point these (legacy Stitch) colour names at the active theme palette."""
+        def tint(hex_color, alpha):
+            h = hex_color.lstrip("#")
+            return f"rgba({int(h[0:2], 16)}, {int(h[2:4], 16)}, {int(h[4:6], 16)}, {alpha})"
+        cls.primary, cls.primary_hover = palette.primary, palette.primary_hover
+        cls.primary_light, cls.primary_dark = palette.primary_light, palette.primary_dark
+        cls.bg_base, cls.bg_surface = palette.bg_primary, palette.bg_secondary
+        cls.bg_elevated, cls.bg_input = palette.bg_secondary, palette.input_bg
+        cls.bg_hover, cls.bg_active = palette.bg_hover, palette.bg_active
+        cls.text, cls.text_secondary, cls.text_muted = palette.text_primary, palette.text_secondary, palette.text_muted
+        cls.border, cls.border_light = palette.border_light, palette.border_medium
+        cls.success, cls.error, cls.warning, cls.info = palette.success, palette.error, palette.warning, palette.info
+        cls.success_bg, cls.error_bg = tint(palette.success, 0.1), tint(palette.error, 0.1)
+        cls.warning_bg, cls.info_bg = tint(palette.warning, 0.1), tint(palette.info, 0.1)
+        cls.sidebar_bg, cls.overlay = palette.sidebar_bg, palette.overlay
+
 
 # =============================================================================
 # FONT SIZES

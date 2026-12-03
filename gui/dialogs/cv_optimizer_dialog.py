@@ -174,7 +174,7 @@ class StepIndicator(QFrame):
                     border-radius: 16px;
                     font-size: 14px;
                     font-weight: bold;
-                    border: 4px solid rgba(100, 103, 242, 0.3);
+                    border: 4px solid rgba(14, 124, 123, 0.3);
                 }}
             """)
             self._label_widget.setStyleSheet(f"color: {c.primary}; font-size: 12px; font-weight: 700;")
@@ -211,7 +211,7 @@ class ImprovementItem(QFrame):
         check.setAlignment(Qt.AlignmentFlag.AlignCenter)
         check.setStyleSheet(f"""
             QLabel {{
-                background: rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.2);
                 color: {c.primary};
                 border-radius: 12px;
                 font-size: 12px;
@@ -253,9 +253,9 @@ class SkillTag(QFrame):
 
         if matched:
             icon = QLabel("✓")
-            bg = "rgba(11, 218, 104, 0.1)"
-            text_color = "#0bda68"
-            border_color = "rgba(11, 218, 104, 0.2)"
+            bg = "rgba(14, 124, 123, 0.1)"
+            text_color = "#0e7c7b"
+            border_color = "rgba(14, 124, 123, 0.2)"
         elif critical:
             icon = QLabel("!")
             bg = "rgba(239, 68, 68, 0.1)"
@@ -326,7 +326,7 @@ class CVOptimizerDialog(BaseDialog):
 
         # Content stack
         self._stack = QStackedWidget()
-        self._stack.setStyleSheet("QStackedWidget { background: rgba(16, 17, 34, 0.5); }")
+        self._stack.setStyleSheet("QStackedWidget { background: #f8f8f8; }")
 
         # Step 1: Upload
         self._stack.addWidget(self._create_upload_step())
@@ -481,7 +481,7 @@ class CVOptimizerDialog(BaseDialog):
                 background: {c.primary};
             }}
             QListWidget::item:hover {{
-                background: rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.2);
             }}
         """)
         self._job_list.setMaximumHeight(150)
@@ -570,7 +570,7 @@ class CVOptimizerDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(100, 103, 242, 0.1);
+                background: rgba(14, 124, 123, 0.1);
             }}
         """)
         browse_btn.clicked.connect(self._browse_cv)
@@ -779,8 +779,8 @@ class CVOptimizerDialog(BaseDialog):
         self._score_change = QLabel("No optimization measured yet")
         self._score_change.setStyleSheet("""
             QLabel {
-                background: rgba(11, 218, 104, 0.1);
-                color: #0bda68;
+                background: rgba(14, 124, 123, 0.1);
+                color: #0e7c7b;
                 border-radius: 4px;
                 padding: 4px 8px;
                 font-size: 12px;

@@ -122,7 +122,7 @@ class InboxPage(QWidget):
         self.table.setStyleSheet(StyleSheets.get_table_style() + f"""
             QTableWidget {{ background: transparent; border: none; }}
             QTableWidget::item {{ padding: 10px 8px; border-bottom: 1px solid {c.border_light}; }}
-            QTableWidget::item:selected {{ background-color: rgba(100, 103, 242, 0.20); color: {c.text_primary}; }}
+            QTableWidget::item:selected {{ background-color: rgba(14, 124, 123, 0.20); color: {c.text_primary}; }}
         """)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)

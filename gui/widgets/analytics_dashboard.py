@@ -31,7 +31,7 @@ class StatCard(QFrame):
         title: str,
         value: str,
         icon: str = "",
-        icon_color: str = "#6467f2",
+        icon_color: str = "#0e7c7b",
         trend: str = "",
         trend_positive: bool = True,
         parent: Optional[QWidget] = None
@@ -43,11 +43,11 @@ class StatCard(QFrame):
         self.setStyleSheet(f"""
             StatCard {{
                 background: {c.bg_secondary};
-                border: 1px solid rgba(255, 255, 255, 0.05);
+                border: 1px solid #e0e0e0;
                 border-radius: 12px;
             }}
             StatCard:hover {{
-                border-color: rgba(100, 103, 242, 0.5);
+                border-color: rgba(14, 124, 123, 0.5);
             }}
         """)
 
@@ -366,7 +366,7 @@ class SkillTag(QPushButton):
         else:
             self.setStyleSheet(f"""
                 QPushButton {{
-                    background: rgba(100, 103, 242, 0.1);
+                    background: rgba(14, 124, 123, 0.1);
                     color: {c.text_primary};
                     border: none;
                     border-radius: 8px;
@@ -528,7 +528,7 @@ class AnalyticsDashboard(QWidget):
         self._jobs_card = StatCard("Total Jobs Saved", "0", icon="📑", icon_color="#3b82f6", trend="+5%", trend_positive=True)
         cards_layout.addWidget(self._jobs_card)
 
-        self._apps_card = StatCard("Applications Sent", "0", icon="📤", icon_color="#8b5cf6", trend="+12%", trend_positive=True)
+        self._apps_card = StatCard("Applications Sent", "0", icon="📤", icon_color="#c4572e", trend="+12%", trend_positive=True)
         cards_layout.addWidget(self._apps_card)
 
         self._response_card = StatCard("Response Rate", "0%", icon="💬", icon_color="#f97316", trend="-2%", trend_positive=False)
@@ -549,7 +549,7 @@ class AnalyticsDashboard(QWidget):
         funnel_card.setStyleSheet(f"""
             .QFrame {{
                 background: {c.bg_secondary};
-                border: 1px solid rgba(255, 255, 255, 0.05);
+                border: 1px solid #e0e0e0;
                 border-radius: 12px;
             }}
         """)
@@ -584,7 +584,7 @@ class AnalyticsDashboard(QWidget):
         source_card.setStyleSheet(f"""
             .QFrame {{
                 background: {c.bg_secondary};
-                border: 1px solid rgba(255, 255, 255, 0.05);
+                border: 1px solid #e0e0e0;
                 border-radius: 12px;
             }}
         """)
@@ -621,7 +621,7 @@ class AnalyticsDashboard(QWidget):
         salary_card.setStyleSheet(f"""
             .QFrame {{
                 background: {c.bg_secondary};
-                border: 1px solid rgba(255, 255, 255, 0.05);
+                border: 1px solid #e0e0e0;
                 border-radius: 12px;
             }}
         """)
@@ -649,7 +649,7 @@ class AnalyticsDashboard(QWidget):
         skills_card.setStyleSheet(f"""
             .QFrame {{
                 background: {c.bg_secondary};
-                border: 1px solid rgba(255, 255, 255, 0.05);
+                border: 1px solid #e0e0e0;
                 border-radius: 12px;
             }}
         """)

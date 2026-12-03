@@ -167,7 +167,7 @@ class DataSelectionCard(QFrame):
     def _update_style(self):
         c = Theme.get_colors()
         border_color = c.primary if self._checked else c.border_light
-        bg_color = "rgba(100, 103, 242, 0.05)" if self._checked else "rgba(255, 255, 255, 0.05)"
+        bg_color = "rgba(14, 124, 123, 0.05)" if self._checked else "rgba(26, 26, 26, 0.04)"
 
         self.setStyleSheet(f"""
             DataSelectionCard {{
@@ -176,7 +176,7 @@ class DataSelectionCard(QFrame):
                 border-radius: 8px;
             }}
             DataSelectionCard:hover {{
-                border-color: rgba(100, 103, 242, 0.5);
+                border-color: rgba(14, 124, 123, 0.5);
             }}
         """)
 
@@ -234,7 +234,7 @@ class FormatButton(QPushButton):
         if self._selected:
             self.setStyleSheet(f"""
                 FormatButton {{
-                    background: rgba(100, 103, 242, 0.1);
+                    background: rgba(14, 124, 123, 0.1);
                     border: 1px solid {c.primary};
                     border-radius: 12px;
                 }}
@@ -249,7 +249,7 @@ class FormatButton(QPushButton):
                     border-radius: 12px;
                 }}
                 FormatButton:hover {{
-                    background: rgba(255, 255, 255, 0.05);
+                    background: rgba(26, 26, 26, 0.04);
                 }}
             """)
             self._icon_label.setStyleSheet(f"font-size: 24px; color: {c.text_secondary};")
@@ -478,7 +478,7 @@ class ExportDialog(BaseDialog):
         self._date_input.setPlaceholderText("Oct 24, 2023 - Nov 24, 2023")
         self._date_input.setStyleSheet(f"""
             QLineEdit {{
-                background: rgba(255, 255, 255, 0.05);
+                background: rgba(26, 26, 26, 0.04);
                 border: 1px solid {c.border_light};
                 border-radius: 8px;
                 padding: 10px 12px 10px 36px;
@@ -495,7 +495,7 @@ class ExportDialog(BaseDialog):
         self._last30_btn = QPushButton("Last 30 Days")
         self._last30_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(100, 103, 242, 0.1);
+                background: rgba(14, 124, 123, 0.1);
                 color: {c.primary};
                 border: none;
                 border-radius: 8px;
@@ -504,7 +504,7 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.2);
             }}
         """)
         self._last30_btn.clicked.connect(self._set_last_30_days)
@@ -513,7 +513,7 @@ class ExportDialog(BaseDialog):
         self._all_time_btn = QPushButton("All Time")
         self._all_time_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(255, 255, 255, 0.05);
+                background: rgba(26, 26, 26, 0.04);
                 color: {c.text_secondary};
                 border: none;
                 border-radius: 8px;
@@ -522,7 +522,7 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(255, 255, 255, 0.1);
+                background: rgba(26, 26, 26, 0.07);
             }}
         """)
         self._all_time_btn.clicked.connect(self._set_all_time)
@@ -579,7 +579,7 @@ class ExportDialog(BaseDialog):
         footer = QFrame()
         footer.setStyleSheet(f"""
             .QFrame {{
-                background: #151522;
+                background: #ffffff;
                 border-top: 1px solid {c.border_light};
                 border-bottom-left-radius: 12px;
                 border-bottom-right-radius: 12px;
@@ -593,7 +593,7 @@ class ExportDialog(BaseDialog):
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(255, 255, 255, 0.05);
+                background: rgba(26, 26, 26, 0.04);
                 color: {c.text_secondary};
                 border: 1px solid {c.border_light};
                 border-radius: 8px;
@@ -602,7 +602,7 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(255, 255, 255, 0.1);
+                background: rgba(26, 26, 26, 0.07);
             }}
         """)
         cancel_btn.clicked.connect(self.reject)
@@ -647,7 +647,7 @@ class ExportDialog(BaseDialog):
         c = Theme.get_colors()
         self._last30_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(100, 103, 242, 0.1);
+                background: rgba(14, 124, 123, 0.1);
                 color: {c.primary};
                 border: none;
                 border-radius: 8px;
@@ -656,12 +656,12 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.2);
             }}
         """)
         self._all_time_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(255, 255, 255, 0.05);
+                background: rgba(26, 26, 26, 0.04);
                 color: {c.text_secondary};
                 border: none;
                 border-radius: 8px;
@@ -670,7 +670,7 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(255, 255, 255, 0.1);
+                background: rgba(26, 26, 26, 0.07);
             }}
         """)
 
@@ -682,7 +682,7 @@ class ExportDialog(BaseDialog):
         c = Theme.get_colors()
         self._all_time_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(100, 103, 242, 0.1);
+                background: rgba(14, 124, 123, 0.1);
                 color: {c.primary};
                 border: none;
                 border-radius: 8px;
@@ -691,12 +691,12 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.2);
             }}
         """)
         self._last30_btn.setStyleSheet(f"""
             QPushButton {{
-                background: rgba(255, 255, 255, 0.05);
+                background: rgba(26, 26, 26, 0.04);
                 color: {c.text_secondary};
                 border: none;
                 border-radius: 8px;
@@ -705,7 +705,7 @@ class ExportDialog(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(255, 255, 255, 0.1);
+                background: rgba(26, 26, 26, 0.07);
             }}
         """)
 

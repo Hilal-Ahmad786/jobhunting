@@ -218,7 +218,7 @@ class SkillTagInput(QFrame):
             tag_widget = QFrame()
             tag_widget.setStyleSheet(f"""
                 .QFrame {{
-                    background: rgba(100, 103, 242, 0.1);
+                    background: rgba(14, 124, 123, 0.1);
                     border-radius: 16px;
                 }}
             """)
@@ -829,7 +829,7 @@ class ProfileWizard(BaseDialog):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background: rgba(100, 103, 242, 0.1);
+                background: rgba(14, 124, 123, 0.1);
             }}
         """)
         browse_btn.clicked.connect(self._browse_cv)
@@ -914,8 +914,8 @@ class ProfileWizard(BaseDialog):
         next_card = QFrame()
         next_card.setStyleSheet(f"""
             .QFrame {{
-                background: rgba(100, 103, 242, 0.1);
-                border: 1px solid rgba(100, 103, 242, 0.2);
+                background: rgba(14, 124, 123, 0.1);
+                border: 1px solid rgba(14, 124, 123, 0.2);
                 border-radius: 12px;
             }}
         """)
@@ -949,7 +949,7 @@ class ProfileWizard(BaseDialog):
         footer = QFrame()
         footer.setStyleSheet(f"""
             .QFrame {{
-                background: #151522;
+                background: #ffffff;
                 border-top: 1px solid {c.border_light};
             }}
         """)

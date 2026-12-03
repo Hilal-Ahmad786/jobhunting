@@ -113,7 +113,7 @@ class BaseDialog(QDialog):
             }}
 
             QWidget#dialog_content {{
-                background: rgba(16, 17, 34, 0.5);
+                background: #f8f8f8;
             }}
 
             QWidget#dialog_header {{
@@ -121,7 +121,7 @@ class BaseDialog(QDialog):
             }}
 
             QWidget#dialog_footer {{
-                background: #151520;
+                background: #ffffff;
                 border-top: 1px solid {Colors.border};
             }}
 

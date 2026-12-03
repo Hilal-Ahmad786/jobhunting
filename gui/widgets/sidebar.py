@@ -16,26 +16,31 @@ from PyQt6.QtWidgets import (
     QFrame, QSizePolicy, QSpacerItem, QGraphicsDropShadowEffect,
     QProgressBar, QScrollArea
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve
+from PyQt6.QtCore import Qt, pyqtSignal, QPropertyAnimation, QEasingCurve, QSize
 from PyQt6.QtGui import QFont, QColor
 from typing import Optional, Dict, Any
 
 from gui.widgets.base_widgets import StatusIndicator, Badge
 from gui.styles.theme import Theme, StyleSheets
 from gui.styles.stitch import S, Colors, Spacing, Radius, FontSize, FontWeight
+from gui.styles import brand, icons
 
 
 class NavButton(QPushButton):
     """Modern navigation button with Stitch design"""
 
-    # Better Unicode icons that render well
+    # Heroicons (outline) - the same icon set paksofts.com uses
     ICONS = {
-        'dashboard': '◉',     # Dashboard
-        'jobs': '⌕',          # Search
-        'applications': '◫',  # Applications/Grid
-        'analytics': '◔',     # Analytics/Chart
-        'cv': '▤',            # Document
-        'settings': '⚙',      # Settings
+        'dashboard': 'Squares2X2',
+        'jobs': 'MagnifyingGlass',
+        'inbox': 'InboxArrowDown',
+        'applications': 'Briefcase',
+        'analytics': 'ChartPie',
+        'cv': 'DocumentText',
+        'pipeline': 'ArrowPath',
+        'interview': 'AcademicCap',
+        'followups': 'Envelope',
+        'settings': 'Cog6Tooth',
     }
 
     def __init__(
@@ -51,8 +56,9 @@ class NavButton(QPushButton):
         self._section_id = section_id
         self._active = False
 
-        # Get icon for section
-        icon = icon_char or self.ICONS.get(section_id, '•')
+        # Heroicon for this section (the legacy glyph argument is ignored)
+        self._icon_name = self.ICONS.get(section_id, 'Squares2X2')
+        icon = ""
 
         self.setCheckable(True)
         self.setFixedHeight(40)
@@ -62,7 +68,7 @@ class NavButton(QPushButton):
         row.setContentsMargins(16, 0, 12, 0)
         row.setSpacing(10)
         self._icon_label = QLabel(icon)
-        self._icon_label.setFixedWidth(22)
+        self._icon_label.setFixedSize(22, 22)
         self._icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._text_label = QLabel(text)
         for lbl in (self._icon_label, self._text_label):
@@ -73,7 +79,7 @@ class NavButton(QPushButton):
         self._badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self._badge.setStyleSheet(
-            "background: #6467f2; color: white; border-radius: 9px; padding: 1px 7px; "
+            f"background: {Theme.get_colors().primary}; color: white; border-radius: 9px; padding: 1px 7px; "
             "font-size: 11px; font-weight: 700;")
         self._badge.setFixedHeight(18)
         self._badge.setVisible(False)
@@ -98,8 +104,8 @@ class NavButton(QPushButton):
         hovered = self.underMouse() and not active
         color = c.primary if active else (c.sidebar_text if hovered else c.sidebar_text_muted)
         weight = 600 if active else 500
-        self._icon_label.setStyleSheet(
-            f"background: transparent; border: none; padding: 0; color: {color}; font-size: 15px;")
+        self._icon_label.setStyleSheet("background: transparent; border: none; padding: 0;")
+        self._icon_label.setPixmap(icons.pixmap(self._icon_name, color, 20, 1.6))
         self._text_label.setStyleSheet(
             f"background: transparent; border: none; padding: 0; color: {color}; "
             f"font-size: 14px; font-weight: {weight};")
@@ -110,14 +116,15 @@ class NavButton(QPushButton):
                     text-align: left;
                     padding: 0;
                     border: none;
-                    border-radius: 10px;
-                    background-color: rgba(100, 103, 242, 0.15);
+                    border-left: 3px solid {c.primary};
+                    border-radius: 0 10px 10px 0;
+                    background-color: {Theme.tint(c.primary, 0.09)};
                     color: {c.primary};
                     font-size: 14px;
                     font-weight: 600;
                 }}
                 QPushButton:hover {{
-                    background-color: rgba(100, 103, 242, 0.2);
+                    background-color: {Theme.tint(c.primary, 0.14)};
                 }}
             """)
         else:
@@ -194,11 +201,11 @@ class UserMiniCard(QWidget):
         self._avatar.setFixedSize(40, 40)
         self._avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._avatar.setStyleSheet(f"""
-            background: {c.primary_gradient};
+            background: {c.text_primary};
             color: {c.text_light};
             border-radius: 20px;
-            font-size: 16px;
-            font-weight: 700;
+            font-size: 15px;
+            font-weight: 600;
         """)
         top_layout.addWidget(self._avatar)
 
@@ -609,52 +616,39 @@ class Sidebar(QWidget):
             }}
         """)
 
-        # Logo/Title section - Stitch style
+        # Brand: the PakSoft wordmark with the crescent (same logo file as paksofts.com)
         logo_container = QWidget()
         logo_container.setStyleSheet("background: transparent; border: none;")
-        logo_layout = QHBoxLayout(logo_container)
-        logo_layout.setContentsMargins(4, 0, 4, 0)
-        logo_layout.setSpacing(12)
+        logo_layout = QVBoxLayout(logo_container)
+        logo_layout.setContentsMargins(6, 2, 4, 0)
+        logo_layout.setSpacing(6)
 
-        # Logo icon - Purple square with rounded corners
-        logo_icon_container = QLabel()
-        logo_icon_container.setFixedSize(36, 36)
-        logo_icon_container.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        logo_icon_container.setStyleSheet(f"""
-            background-color: {c.primary};
-            border-radius: 8px;
-        """)
-        logo_layout.addWidget(logo_icon_container)
+        logo_image = QLabel()
+        logo_image.setPixmap(brand.logo_pixmap(30))
+        logo_image.setStyleSheet("background: transparent; border: none;")
+        logo_layout.addWidget(logo_image)
 
-        # Logo text
-        logo_text_container = QWidget()
-        logo_text_container.setStyleSheet("background: transparent; border: none;")
-        logo_text_layout = QVBoxLayout(logo_text_container)
-        logo_text_layout.setContentsMargins(0, 0, 0, 0)
-        logo_text_layout.setSpacing(0)
-
-        logo_label = QLabel("JobHunter")
-        logo_label.setStyleSheet(f"""
-            color: {c.sidebar_text};
-            font-size: 18px;
-            font-weight: 700;
-            letter-spacing: -0.3px;
-            background: transparent;
-            border: none;
-        """)
-        logo_text_layout.addWidget(logo_label)
-
-        subtitle = QLabel("AI-Powered")
+        overline = QWidget()
+        overline.setStyleSheet("background: transparent; border: none;")
+        overline_layout = QHBoxLayout(overline)
+        overline_layout.setContentsMargins(0, 0, 0, 0)
+        overline_layout.setSpacing(8)
+        rule = QFrame()
+        rule.setFixedSize(18, 2)
+        rule.setStyleSheet(f"background: {c.text_primary}; border: none;")
+        overline_layout.addWidget(rule)
+        subtitle = QLabel("JOB HUNTER")
         subtitle.setStyleSheet(f"""
-            color: {c.sidebar_text_muted};
-            font-size: 11px;
+            color: {c.text_muted};
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1.6px;
             background: transparent;
             border: none;
         """)
-        logo_text_layout.addWidget(subtitle)
-
-        logo_layout.addWidget(logo_text_container)
-        logo_layout.addStretch()
+        overline_layout.addWidget(subtitle)
+        overline_layout.addStretch()
+        logo_layout.addWidget(overline)
 
         layout.addWidget(logo_container)
 
@@ -757,7 +751,9 @@ class Sidebar(QWidget):
         bottom_layout.addWidget(settings_btn)
 
         # Logout button
-        logout_btn = QPushButton("↪  Log Out")
+        logout_btn = QPushButton("  Log Out")
+        logout_btn.setIcon(icons.icon("ArrowRightOnRectangle", c.sidebar_text_muted, 20, 1.6))
+        logout_btn.setIconSize(QSize(20, 20))
         logout_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         logout_btn.setFixedHeight(40)
         logout_btn.setStyleSheet(f"""
@@ -772,7 +768,7 @@ class Sidebar(QWidget):
                 font-weight: 500;
             }}
             QPushButton:hover {{
-                background-color: rgba(239, 68, 68, 0.15);
+                background-color: {Theme.tint(c.error, 0.09)};
                 color: {c.error};
             }}
         """)

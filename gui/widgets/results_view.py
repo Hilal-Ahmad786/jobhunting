@@ -313,7 +313,7 @@ class ResultsView(QWidget):
         self.table.setStyleSheet(self.table.styleSheet() + f"""
             QTableWidget {{ background-color: transparent; border: none; gridline-color: {c.border_light}; }}
             QTableWidget::item {{ padding: 10px 8px; border-bottom: 1px solid {c.border_light}; }}
-            QTableWidget::item:selected {{ background-color: rgba(100, 103, 242, 0.15); color: {c.text_primary}; }}
+            QTableWidget::item:selected {{ background-color: rgba(14, 124, 123, 0.15); color: {c.text_primary}; }}
         """)
         self.table.setMinimumHeight(260)
         layout.addWidget(self.table, 1)

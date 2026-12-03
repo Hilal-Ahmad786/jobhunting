@@ -224,21 +224,66 @@ DARK_THEME = ColorPalette(
 )
 
 
-class Theme:
-    """Theme manager for the application - Stitch Design System"""
+# Paksoft theme - the same design language as paksofts.com ("Modern Heritage" tokens, Swiss-style monochrome base):
+# near-black text on white/ivory, hairline #e0e0e0 borders, Iznik turquoise key actions, terracotta highlights,
+# lapis for information, saffron for caution.
+PAKSOFT_THEME = ColorPalette(
+    primary="#0e7c7b", primary_hover="#095d5c", primary_light="#e6f2f2", primary_dark="#095d5c",
+    primary_gradient="qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0e7c7b, stop:1 #095d5c)",
+    secondary="#666666", secondary_hover="#333333", secondary_light="#999999",
+    accent="#c4572e", accent_hover="#a8441f", accent_light="#f9ece5",
+    success="#0e7c7b", success_hover="#095d5c", success_light="#e6f2f2",
+    success_gradient="qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #0e7c7b, stop:1 #14958f)",
+    error="#c0392b", error_hover="#a33024", error_light="#fdeaea",
+    error_gradient="qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #c0392b, stop:1 #d4574a)",
+    warning="#b9770e", warning_hover="#9c640c", warning_light="#fdf3e1",
+    info="#1a3a6b", info_hover="#122a4f", info_light="#e8eef7",
+    bg_primary="#f8f8f8", bg_secondary="#ffffff", bg_tertiary="#f5f5f3", bg_dark="#1a1a1a",
+    bg_glass="rgba(255, 255, 255, 0.85)", bg_glass_dark="rgba(26, 26, 26, 0.9)",
+    bg_hover="#f2f2f0", bg_active="#e9e9e6",
+    text_primary="#1a1a1a", text_secondary="#555555", text_muted="#8a8a8a", text_light="#ffffff", text_inverse="#ffffff",
+    border_light="#e0e0e0", border_medium="#cfcfcf", border_dark="#ebebeb", border_focus="#0e7c7b",
+    shadow_xs="0 1px 2px rgba(0, 0, 0, 0.04)", shadow_sm="0 1px 3px rgba(0, 0, 0, 0.04)",
+    shadow_md="0 2px 8px rgba(0, 0, 0, 0.06)", shadow_lg="0 4px 16px rgba(0, 0, 0, 0.08)",
+    shadow_xl="0 12px 32px rgba(0, 0, 0, 0.10)", shadow_inner="inset 0 1px 2px rgba(0, 0, 0, 0.06)",
+    shadow_glow="0 0 20px rgba(14, 124, 123, 0.25)", shadow_primary="0 0 15px rgba(14, 124, 123, 0.18)",
+    overlay="rgba(26, 26, 26, 0.45)", divider="#e0e0e0",
+    sidebar_bg="#ffffff", sidebar_hover="#f5f5f3", sidebar_active="#0e7c7b", sidebar_text="#1a1a1a",
+    sidebar_text_muted="#666666",
+    card_bg="#ffffff", card_hover="#fafafa", card_border="#e0e0e0",
+    input_bg="#ffffff", input_border="#e0e0e0", input_focus="#0e7c7b",
+    status_applied="#1a3a6b", status_reviewing="#c4572e", status_interview="#b9770e", status_offer="#0e7c7b",
+    status_rejected="#c0392b",
+)
 
-    _current_theme: ColorPalette = DARK_THEME  # Default to dark (Stitch style)
-    _theme_name: str = "dark"
+
+class Theme:
+    """Theme manager. Default is the Paksoft theme (paksofts.com look); 'dark' and 'light' remain available."""
+
+    _current_theme: ColorPalette = PAKSOFT_THEME
+    _theme_name: str = "paksoft"
 
     @classmethod
     def set_theme(cls, theme_name: str):
-        """Set the current theme"""
+        """Set the current theme ('paksoft' | 'dark' | 'light')"""
         if theme_name == "light":
-            cls._current_theme = LIGHT_THEME
-            cls._theme_name = "light"
+            cls._current_theme, cls._theme_name = LIGHT_THEME, "light"
+        elif theme_name == "dark":
+            cls._current_theme, cls._theme_name = DARK_THEME, "dark"
         else:
-            cls._current_theme = DARK_THEME
-            cls._theme_name = "dark"
+            cls._current_theme, cls._theme_name = PAKSOFT_THEME, "paksoft"
+        try:                                   # keep the Stitch helper colours in step with the palette
+            from gui.styles import stitch
+            stitch.Colors.sync(cls._current_theme)
+        except Exception:   # noqa: BLE001 - styling must never break startup
+            pass
+
+    @staticmethod
+    def tint(color: str, alpha: float) -> str:
+        """rgba() string for a #rrggbb colour, e.g. a soft background behind a coloured label"""
+        color = color.lstrip("#")
+        r, g, b = (int(color[i:i + 2], 16) for i in (0, 2, 4))
+        return f"rgba({r}, {g}, {b}, {alpha})"
 
     @classmethod
     def get_colors(cls) -> ColorPalette:
@@ -252,7 +297,7 @@ class Theme:
 
     @classmethod
     def is_dark(cls) -> bool:
-        """Check if dark theme is active"""
+        """Check if a dark theme is active"""
         return cls._theme_name == "dark"
 
     @classmethod
@@ -1109,7 +1154,7 @@ class StyleSheets:
 
             QWidget#sidebar QPushButton:checked,
             QWidget#sidebar QPushButton[active="true"] {{
-                background-color: rgba(100, 103, 242, 0.15);
+                background-color: {Theme.tint(c.primary, 0.12)};
                 color: {c.primary};
                 font-weight: 600;
             }}
@@ -1126,7 +1171,7 @@ class StyleSheets:
         if active:
             return f"""
                 QPushButton {{
-                    background-color: rgba(100, 103, 242, 0.15);
+                    background-color: {Theme.tint(c.primary, 0.12)};
                     border: none;
                     border-radius: 10px;
                     padding: 12px 16px;
@@ -1199,7 +1244,7 @@ class StyleSheets:
         c = Theme.get_colors()
         variants = {
             "default": (c.bg_tertiary, c.text_secondary, c.border_light),
-            "primary": (f"rgba(100, 103, 242, 0.15)", c.primary, c.primary),
+            "primary": (Theme.tint(c.primary, 0.12), c.primary, c.primary),
             "success": (f"rgba(16, 185, 129, 0.15)", c.success, c.success),
             "warning": (f"rgba(245, 158, 11, 0.15)", c.warning, c.warning),
             "error": (f"rgba(239, 68, 68, 0.15)", c.error, c.error),
@@ -1280,7 +1325,7 @@ class StyleSheets:
         if selected:
             return f"""
                 QFrame {{
-                    background-color: rgba(100, 103, 242, 0.1);
+                    background-color: {Theme.tint(c.primary, 0.1)};
                     border: 2px solid {c.primary};
                     border-radius: 12px;
                     padding: 16px;
