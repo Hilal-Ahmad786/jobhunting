@@ -3168,6 +3168,14 @@ def create_application() -> QApplication:
     brand.apply_app_font(app)
     app.setWindowIcon(brand.app_icon())
     app.setStyleSheet(get_stitch_stylesheet())
+    # Tooltips: palette must agree with the stylesheet (macOS ignores QSS colour for tooltip text otherwise)
+    from PyQt6.QtGui import QColor, QPalette
+    from PyQt6.QtWidgets import QToolTip
+    pal = QPalette(app.palette())
+    pal.setColor(QPalette.ColorRole.ToolTipBase, QColor("#1a1a1a"))
+    pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#ffffff"))
+    app.setPalette(pal)
+    QToolTip.setPalette(pal)
 
     return app
 
