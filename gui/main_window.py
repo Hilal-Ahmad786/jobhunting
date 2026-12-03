@@ -496,6 +496,7 @@ class MainWindow(QMainWindow):
                 color: {c.primary_hover};
             }}
         """)
+        view_all_btn.clicked.connect(self._open_activity_dialog)
         activity_card_layout.addWidget(view_all_btn)
 
         left_layout.addWidget(activity_card)
@@ -2959,6 +2960,57 @@ class MainWindow(QMainWindow):
         if url:
             webbrowser.open(url)
             self._add_draft_application(job)
+
+    def _activity_entries(self):
+        """[(sort_key, icon, text, when)] newest first: inbox decisions and tracked applications."""
+        entries = []
+        for entry in self._inbox_store.data.values():
+            ts = entry.get('ts', 0)
+            verb = {'approved': 'Approved', 'skipped': 'Skipped', 'saved': 'Saved'}.get(entry.get('status'), 'Reviewed')
+            text = f"{verb}: {entry.get('title', '')}" + (f" \u2014 {entry['company']}" if entry.get('company') else "")
+            entries.append((ts, text, datetime.fromtimestamp(ts).strftime('%d %b %Y, %H:%M') if ts else ''))
+        for application in self._applications:
+            when = str(application.get('applied_date') or '')[:16].replace('T', ' ')
+            status = str(application.get('status', 'draft')).replace('_', ' ')
+            text = f"Application ({status}): {application.get('job_title', '')} \u2014 {application.get('company', '')}"
+            try:
+                key = datetime.fromisoformat(application['applied_date']).timestamp() if application.get('applied_date') else 0
+            except ValueError:
+                key = 0
+            entries.append((key, text, when))
+        entries.sort(key=lambda e: -e[0])
+        return entries
+
+    def _open_activity_dialog(self):
+        from PyQt6.QtWidgets import QDialog, QListWidget, QListWidgetItem
+        c = Theme.get_colors()
+        dialog = QDialog(self)
+        dialog.setWindowTitle("All activity")
+        dialog.resize(680, 520)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
+        layout.addWidget(PageHeader("History", "All activity", subtitle="Your inbox decisions and tracked applications, newest first."))
+        entries = self._activity_entries()
+        if not entries:
+            empty = QLabel("Nothing yet. Approve, skip or save a job in the Review Inbox and it will show up here.")
+            empty.setWordWrap(True)
+            empty.setStyleSheet(f"color: {c.text_muted};")
+            layout.addWidget(empty)
+        else:
+            listing = QListWidget()
+            listing.setStyleSheet(f"QListWidget {{ background: {c.bg_secondary}; border: 1px solid {c.border_light}; "
+                                  f"border-radius: 12px; padding: 6px; }} QListWidget::item {{ padding: 8px 10px; }}")
+            listing.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            listing.setWordWrap(True)
+            for _key, text, when in entries:
+                listing.addItem(QListWidgetItem(f"{text}\n{when}" if when else text))
+            layout.addWidget(listing, 1)
+        close = QPushButton("Close")
+        close.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+        dialog.exec()
 
     def _on_bookmark_job(self, job: Dict):
         """Handle bookmark toggle"""
