@@ -72,7 +72,7 @@ SITES: List[SiteDef] = [
     # --- Freelance ---
     SiteDef("upwork", "Upwork", "Freelance", "https://www.upwork.com/ab/account-security/login",
             lambda kw, loc: f"https://www.upwork.com/nx/search/jobs/?q={quote_plus(kw)}&sort=recency",
-            r"upwork\.com/(jobs/~|freelance-jobs/apply/)", ("master_access_token", "oauth2_global_js_token"),
+            r"upwork\.com/(jobs/[^/?#]*(~|%7E)0|freelance-jobs/apply/)", ("master_access_token", "oauth2_global_js_token"),
             ("upwork.com",), note="Strict about automation: low volume only."),
     SiteDef("peopleperhour", "PeoplePerHour", "Freelance", "https://www.peopleperhour.com/site/login",
             lambda kw, loc: f"https://www.peopleperhour.com/freelance-jobs?q={quote_plus(kw)}",

@@ -69,6 +69,7 @@ async function refresh() {
   await readPage();
   const connected = await checkConnection();
   $("send").disabled = !(connected && found.length);
+  $("report").classList.toggle("hidden", found.length > 0);
   $("send").textContent = found.length ? `Send ${found.length} job${found.length === 1 ? "" : "s"}` : "No jobs found on this page";
 }
 
@@ -80,6 +81,18 @@ $("send").addEventListener("click", async () => {
   } catch (e) {
     setStatus("Couldn't send: " + e.message, "bad");
     $("send").disabled = false;
+  }
+});
+
+$("report").addEventListener("click", async () => {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["sites.js", "extract.js"] });
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__jhDiagnose() });
+    await navigator.clipboard.writeText(JSON.stringify(result, null, 1));
+    setStatus("Report copied. Paste it to whoever is helping you (it has no page text).", "ok");
+  } catch (e) {
+    setStatus("Couldn't build a report: " + e.message, "bad");
   }
 });
 

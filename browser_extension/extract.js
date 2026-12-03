@@ -5,6 +5,8 @@
   const NOISE = /^(promoted|easy apply|viewed|actively (hiring|recruiting)|new|save|saved|apply|apply now|view job|see details|reposted|with verification|hot|başvur\w*|ilan\w*)$/i;
   const GENERIC_JOB_HREF = /\/(jobs?|ilan|ilani|is-ilani|vacanc\w*|position|positions|career|careers|opening|openings|gig|freelance-jobs)[\/\-~]/i;
 
+  // Lines that describe the posting rather than name the employer/place (Upwork tiles are full of these)
+  const META = /^(posted|hourly|fixed[- ]price|est\.?|budget|entry level|intermediate|expert|proposals?|payment verified|payment unverified|\$|â‚º|tl\b|connects|duration|less than|more than|\d+\s*(hours?|minutes?|days?|weeks?|months?)\b|saat|dakika)/i;
   const clean = (t) => (t || "").replace(/\s+/g, " ").trim();
 
   function fromJsonLd() {
@@ -64,12 +66,43 @@
       const seen = new Set([title.toLowerCase()]);
       const lines = (card.innerText || "").split("\n").map(clean).filter((l) => l && l.length < 120 && !NOISE.test(l))
         .filter((l) => { const k = l.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
-      const company = lines[0] || "";
-      const place = lines.slice(1).find((l) => /,|remote|uzaktan|hybrid|hibrit|on-?site/i.test(l)) || lines[1] || "";
+      const named = lines.filter((l) => !META.test(l));
+      // Upwork clients are anonymous: the first plain line is the description, not an employer
+      const company = /(^|\.)upwork\.com$/.test(location.hostname) ? "Upwork client" : (named[0] || "");
+      const place = named.slice(1).find((l) => /,|remote|uzaktan|hybrid|hibrit|on-?site/i.test(l)) || "";
       out.push({ title, company, location: place, url: href, description: lines.join(" • ") });
     }
     return out;
   }
+
+  // Upwork-style result tiles: <article data-test="JobTile"> ... <a data-test="job-tile-title-link" href="/jobs/...">
+  function fromTiles() {
+    const out = [];
+    document.querySelectorAll('[data-test="JobTile"], [data-test="job-tile-list"] > *, article[data-ev-job-uid]').forEach((tile) => {
+      const a = tile.querySelector('a[data-test*="title"], a[href*="/jobs/"], h2 a, h3 a');
+      if (!a) return;
+      const title = clean(a.innerText || a.textContent);
+      if (title.length < 4) return;
+      out.push({ title, company: /(^|\.)upwork\.com$/.test(location.hostname) ? "Upwork client" : "", location: "",
+        url: a.href, description: clean(tile.innerText).slice(0, 600) });
+    });
+    return out;
+  }
+
+  // What the page offers, for debugging when nothing is found (no page text is included).
+  window.__jhDiagnose = function () {
+    const hrefs = Array.from(document.querySelectorAll("a[href]")).map((a) => a.href);
+    const interesting = hrefs.filter((h) => /job|ilan|~0|%7E0|freelance|position|career/i.test(h));
+    const pattern = sitePattern();
+    return {
+      host: location.hostname, path: location.pathname,
+      anchors: hrefs.length, jsonLdBlocks: document.querySelectorAll('script[type="application/ld+json"]').length,
+      siteName: pattern.name, matchSite: hrefs.filter((h) => pattern.re.test(h)).length,
+      matchGeneric: hrefs.filter((h) => GENERIC_JOB_HREF.test(h)).length,
+      dataTestTiles: document.querySelectorAll('[data-test="JobTile"]').length,
+      sampleHrefs: interesting.slice(0, 10).map((h) => h.replace(/[?#].*$/, "").slice(0, 140)),
+    };
+  };
 
   window.__jhExtract = function () {
     const pattern = sitePattern();
@@ -84,6 +117,8 @@
     };
     fromJsonLd().forEach(add);          // structured data first: most accurate
     fromLinks(pattern.re).forEach(add); // then job links (search result pages)
+    if (!jobs.length) fromLinks(GENERIC_JOB_HREF).forEach(add);   // the site's pattern may be out of date: try general detection
+    if (!jobs.length) fromTiles().forEach(add);                    // last resort: tiles marked with data-test attributes
     return { page: { url: location.href, title: document.title, site: pattern.name }, jobs: jobs.slice(0, MAX) };
   };
 })();

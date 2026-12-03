@@ -22,7 +22,7 @@ window.__JH_SITES = {
  },
  "upwork.com": {
   "name": "Upwork",
-  "href": "upwork\\.com/(jobs/~|freelance-jobs/apply/)"
+  "href": "upwork\\.com/(jobs/[^/?#]*(~|%7E)0|freelance-jobs/apply/)"
  },
  "peopleperhour.com": {
   "name": "PeoplePerHour",
