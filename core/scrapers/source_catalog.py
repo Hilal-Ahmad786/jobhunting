@@ -6,6 +6,7 @@
   key      official API, works after adding a free key (env vars listed)
   limited  works but results are narrow (e.g. remote-only boards ignore location)
   blocked  site blocks automated access; usually returns nothing
+  account  runs in YOUR logged-in Chrome profile (Tools > Connect Accounts); read-only
 """
 
 import os
@@ -23,6 +24,7 @@ class SourceInfo:
     env_vars: tuple = ()         # required environment variables (key sources)
     key_url: str = ""
     default: bool = False
+    site_key: str = ""           # browser-session sources: key in core.browser.sites
 
     @property
     def configured(self) -> bool:
@@ -30,10 +32,14 @@ class SourceInfo:
 
     @property
     def available(self) -> bool:
+        if self.status == "account":
+            from core.browser.session import is_connected
+            return is_connected(self.site_key)
         return self.status != "key" or self.configured
 
 
-CATEGORIES = ["Aggregators", "Remote jobs", "Europe", "Freelance & startups",
+ACCOUNT_CATEGORY = "Your accounts (browser login)"
+CATEGORIES = [ACCOUNT_CATEGORY, "Aggregators", "Remote jobs", "Europe", "Freelance & startups",
               "Major boards (often blocked)"]
 
 SOURCES: List[SourceInfo] = [
@@ -71,6 +77,18 @@ SOURCES: List[SourceInfo] = [
     SourceInfo("reed", "Reed", CATEGORIES[4], "blocked", "No verified live results."),
 ]
 
+def _account_sources() -> List[SourceInfo]:
+    from core.browser.sites import SITES
+    out = []
+    for site in SITES:
+        note = f"{site.region}. " + ("Public search; login improves results. " if not site.login_required
+                                      else "Needs login. ") + site.note
+        out.append(SourceInfo(f"{site.key}_session", site.name, ACCOUNT_CATEGORY, "account",
+                              note.strip(), site_key=site.key))
+    return out
+
+
+SOURCES.extend(_account_sources())
 BY_ID: Dict[str, SourceInfo] = {s.id: s for s in SOURCES}
 
 

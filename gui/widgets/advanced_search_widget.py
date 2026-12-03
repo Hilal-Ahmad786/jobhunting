@@ -648,13 +648,15 @@ class AdvancedSearchWidget(QWidget):
     # status -> (label, color attr)
     _STATUS_TEXT = {
         'live': 'live', 'limited': 'remote only', 'key': 'free key', 'blocked': 'often blocked',
+        'account': 'your login',
     }
 
     def _build_source_list(self, parent_layout, c):
         """Grouped, status-labelled source picker driven by the source catalog"""
         from core.scrapers.source_catalog import SOURCES, CATEGORIES
         self._source_info = {}
-        status_color = {'live': c.success, 'limited': c.info, 'key': c.warning, 'blocked': c.text_muted}
+        status_color = {'live': c.success, 'limited': c.info, 'key': c.warning, 'blocked': c.text_muted,
+                        'account': c.primary}
         for category in CATEGORIES:
             members = [src for src in SOURCES if src.category == category]
             if not members:
@@ -699,7 +701,10 @@ class AdvancedSearchWidget(QWidget):
             cb.setEnabled(src.available)
             if not src.available:
                 cb.setChecked(False)
-                cb.setToolTip(f"Needs a free API key: set {', '.join(src.env_vars)} in Settings \u2192 API.\n{src.key_url}")
+                if src.status == "account":
+                    cb.setToolTip("Connect this account first: Tools \u2192 Connect Accounts\u2026")
+                else:
+                    cb.setToolTip(f"Needs a free API key: set {', '.join(src.env_vars)} in Settings \u2192 API.\n{src.key_url}")
             else:
                 cb.setToolTip(src.note)
                 if not was_available and src.default:

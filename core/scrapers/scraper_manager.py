@@ -386,6 +386,14 @@ class ScraperManager:
             name="ArcDev", class_name="ArcDevScraper", priority=35,
             max_jobs_per_session=35, rate_limit_requests_per_minute=15
         ))
+        # Browser-session sources: the user's own logged-in Chrome profile (read-only)
+        from core.browser.sites import SITES as _BROWSER_SITES
+        for _i, _site in enumerate(_BROWSER_SITES, start=60):
+            self.register_scraper(ScraperConfig(
+                name=f"{_site.key}Session", class_name="BrowserSourceScraper", priority=_i,
+                max_jobs_per_session=25, rate_limit_requests_per_minute=6,
+                enabled=True, config_params={"site_key": _site.key}
+            ))
         # API-based sources (no HTML scraping)
         for _prio, _name in enumerate(["Remotive", "Arbeitnow", "Jobicy", "Himalayas", "WorkingNomads"], start=36):
             self.register_scraper(ScraperConfig(
@@ -686,6 +694,9 @@ class ScraperManager:
                 return _try_load(["core.scrapers.api_sources"], ["RemoteOKAPIScraper"])
             elif scraper_name == "WeWorkRemotely":
                 return _try_load(["core.scrapers.api_sources"], ["WeWorkRemotelyRSSScraper"])
+            elif scraper_name.endswith("Session"):
+                from core.scrapers.browser_sources import BrowserSourceScraper
+                return BrowserSourceScraper(config.config_params, site_key=config.config_params["site_key"])
             elif scraper_name in ("Remotive", "Arbeitnow", "Jobicy", "Himalayas", "WorkingNomads"):
                 return _try_load(["core.scrapers.api_sources"], [f"{scraper_name}Scraper"])
 

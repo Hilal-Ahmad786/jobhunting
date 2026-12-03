@@ -92,6 +92,9 @@ class SearchWorker(QThread):
 
         except Exception as e:
             self.error.emit(str(e))
+        finally:
+            from core.browser.session import BrowserSession
+            BrowserSession.close_all()   # close the shared Chrome if browser sources were used
 
     def _search_with_scraper(self, scraper_name: str) -> List[Dict]:
         from core.scrapers.scraper_manager import ScraperManager
@@ -2069,6 +2072,10 @@ class MainWindow(QMainWindow):
         tracker_action.triggered.connect(self._open_application_tracker)
         tools_menu.addAction(tracker_action)
 
+        accounts_action = QAction("Connect Accounts...", self)
+        accounts_action.triggered.connect(self._open_connect_accounts)
+        tools_menu.addAction(accounts_action)
+
         tools_menu.addSeparator()
 
         pipeline_action = QAction("Job Pipeline", self)
@@ -2468,6 +2475,19 @@ class MainWindow(QMainWindow):
         }
         self._analytics_dashboard.set_data(data)
         self._dashboard_analytics.set_data(data)
+
+    def _open_connect_accounts(self):
+        """Log in to job platforms in a real Chrome window (read-only job search)"""
+        if self._search_worker and self._search_worker.isRunning():
+            QMessageBox.information(self, "Search running", "Wait for the current search to finish first.")
+            return
+        from gui.dialogs.connect_accounts_dialog import ConnectAccountsDialog
+        from gui.widgets.advanced_search_widget import AdvancedSearchWidget
+        dialog = ConnectAccountsDialog(self)
+        dialog.exec()
+        search_widget = self.findChild(AdvancedSearchWidget)
+        if search_widget:
+            search_widget.refresh_source_availability()
 
     def _open_settings(self):
         """Open settings dialog"""

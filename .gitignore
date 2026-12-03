@@ -12,3 +12,7 @@ data/application_tracker.tmp
 
 data/preferences.json
 data/preferences.tmp
+
+# Logged-in browser session (contains login cookies - never commit)
+data/browser_profile/
+data/browser_connections.json
