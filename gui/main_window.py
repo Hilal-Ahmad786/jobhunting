@@ -118,10 +118,16 @@ class SearchWorker(QThread):
             scraper = manager._create_scraper_instance(name, config)
             if scraper is None:
                 raise ValueError(f"Provider unavailable: {name}")
-            jobs = scraper.scrape_jobs(self._query.get('keywords', ''), self._query.get('location', ''), limit=25)
-            if name == 'ArcDev':   # Arc.dev ignores the search term server-side; filter here
+            keywords = self._query.get('keywords', '')
+            if name not in ('kariyerSession', 'yenibirisSession', 'secretcvSession', 'bionlukSession'):
+                from core.utils.role_catalog import english_for
+                translated = english_for(keywords)        # Turkish search -> English for non-Turkish boards
+                if translated:
+                    keywords = translated
+            jobs = scraper.scrape_jobs(keywords, self._query.get('location', ''), limit=25)
+            if name in ('ArcDev', 'Freelancer'):   # these return unrelated listings for terms they don't understand
                 from core.scrapers.api_sources import keywords_match
-                jobs = [j for j in jobs if keywords_match(self._query.get('keywords', ''), j.title, j.description)]
+                jobs = [j for j in jobs if keywords_match(keywords, j.title, j.description)]
             result = []
             seen = set()
             for job in jobs:
@@ -199,6 +205,7 @@ class MainWindow(QMainWindow):
         self._load_state()
         self._start_alert_scheduler()
         self._schedule_inbox_refresh()
+        self._backfill_history()
         self._refresh_search_options()
         self._update_stats()
         self._refresh_analytics()
@@ -974,6 +981,7 @@ class MainWindow(QMainWindow):
         # Set splitter sizes (40% list, 60% details)
         splitter.setChildrenCollapsible(False)
         list_container.setMinimumWidth(400)
+        list_container.setMinimumHeight(430)
         details_container.setMinimumWidth(320)
         splitter.setStretchFactor(0, 3)
         splitter.setStretchFactor(1, 2)
@@ -2310,6 +2318,8 @@ class MainWindow(QMainWindow):
             return
 
         label = (query.get('keywords') or 'All jobs') + (f" \u00b7 {query['location']}" if query.get('location') else "")
+        if not getattr(self, '_results_expanded', False):
+            self._toggle_results_expanded()       # give the results the whole page; "Edit search" brings the form back
         self._current_search_id = self._history.begin(label)
         self._refresh_search_options(select_latest=True)      # a new search starts as a clean list that fills up
         self._search_worker = SearchWorker(query, scrapers, self.db_manager)
@@ -2338,7 +2348,7 @@ class MainWindow(QMainWindow):
         expanded = not getattr(self, '_results_expanded', False)
         self._results_expanded = expanded
         self._search_widget.setVisible(not expanded)
-        self._expand_btn.setText("\u2921 Collapse" if expanded else "\u2922 Expand")
+        self._expand_btn.setText("\u2921 Edit search" if expanded else "\u2922 Expand")
         self._expand_btn.setToolTip("Show the search form again" if expanded
                                     else "Hide the search form so the results fill the page")
 
@@ -2349,8 +2359,8 @@ class MainWindow(QMainWindow):
             windows = self._results_windows = []
         window = ResultsWindow(self._jobs, self._user_profile.get('skills'))
         window.view.set_search_options(
-            [(f"{r.label}  \u00b7  {r.when()}  ({len(r.keys)})", self._history.keys_for(r.id))
-             for r in self._history.records], self._jobs_table._search.currentIndex())
+            [(self._search_label(r), self._history.keys_for(r.id)) for r in self._history.records if r.ts > 0],
+            self._jobs_table._search.currentIndex())
         window.apply_clicked.connect(self._on_apply_job)
         window.bookmark_clicked.connect(self._on_bookmark_job)
         window.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
@@ -2359,10 +2369,23 @@ class MainWindow(QMainWindow):
         window.show()
         window.raise_()
 
+    @staticmethod
+    def _search_label(record) -> str:
+        if record.kind == "backfill":
+            return f"{record.when()}  \u00b7  {len(record.keys)} jobs  (earlier search)"
+        return f"{record.label}  \u00b7  {record.when()}  ({len(record.keys)})"
+
+    def _backfill_history(self):
+        """One-time: rebuild earlier searches (made before history existed) from saved jobs' timestamps."""
+        try:
+            self._history.backfill(self._jobs)
+        except Exception as exc:   # noqa: BLE001 - never block startup on this
+            self.logger.warning("History backfill failed: %s", exc)
+
     def _refresh_search_options(self, select_latest: bool = False):
         """Fill the 'Search' dropdown (latest first) in the page and any pop-out windows."""
-        options = [(f"{r.label}  \u00b7  {r.when()}  ({len(r.keys)})", self._history.keys_for(r.id))
-                   for r in self._history.records]
+        options = [(self._search_label(r), self._history.keys_for(r.id))
+                   for r in self._history.records if r.ts > 0]
         self._jobs_table.set_search_options(options, 1 if (select_latest and options) else None)
         for window in getattr(self, '_results_windows', []):
             window.view.set_search_options(options)

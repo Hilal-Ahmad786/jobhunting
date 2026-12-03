@@ -249,68 +249,62 @@ class ResultsView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        self._search = QComboBox()
-        self._search.setStyleSheet(StyleSheets.get_combobox_style() +
-                                   "QComboBox { padding: 5px 10px; padding-right: 28px; min-height: 22px; font-size: 12px; }")
-        self._search.setFixedHeight(36)
-        self._search.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._search.setToolTip("Show jobs from one search only")
-        self._search_sets: list = []
-        self._search.addItem("All results")
-        search_row = QHBoxLayout()
-        search_row.setSpacing(8)
-        search_label = QLabel("Search")
-        search_label.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px; font-weight: 600; background: transparent;")
-        search_row.addWidget(search_label)
-        search_row.addWidget(self._search, 1)
-        layout.addLayout(search_row)
-
-        self._filter = QLineEdit()
-        self._filter.setPlaceholderText("Filter results\u2026  (title, company, place, keyword)")
-        self._filter.setClearButtonEnabled(True)
-        self._filter.setStyleSheet(
-            StyleSheets.get_input_style() + "QLineEdit { padding: 6px 12px; min-height: 22px; font-size: 13px; }")
-        self._filter.setFixedHeight(38)
-        layout.addWidget(self._filter)
-
         combo_css = StyleSheets.get_combobox_style() + \
-            "QComboBox { padding: 5px 10px; padding-right: 28px; min-height: 22px; min-width: 60px; font-size: 12px; }"
+            "QComboBox { padding: 4px 8px; padding-right: 22px; min-height: 22px; min-width: 30px; font-size: 12px; }"
+        self._search = QComboBox()
         self._source = QComboBox()
         self._type = QComboBox()
         self._sort = QComboBox()
-        for combo in (self._source, self._type, self._sort):
+        for combo in (self._search, self._source, self._type, self._sort):
             combo.setStyleSheet(combo_css)
-            combo.setFixedHeight(36)
+            combo.setFixedHeight(34)
             combo.setCursor(Qt.CursorShape.PointingHandCursor)
             combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
-            combo.setMinimumContentsLength(8)
+            combo.setMinimumContentsLength(4)
+        self._search.setToolTip("Show jobs from one search only")
+        self._search_sets: list = []
+        self._search.addItem("All results")
         self._source.addItem("All sources", "")
         self._type.addItem("All types", "")
         for name in SORTS:
             self._sort.addItem(name)
+
+        self._filter = QLineEdit()
+        self._filter.setPlaceholderText("Filter\u2026 (title, company, place)")
+        self._filter.setClearButtonEnabled(True)
+        self._filter.setStyleSheet(
+            StyleSheets.get_input_style() + "QLineEdit { padding: 4px 12px; min-height: 22px; font-size: 13px; }")
+        self._filter.setFixedHeight(34)
+
         self._new = QCheckBox("New")
         self._new.setToolTip("Show only jobs found by your saved searches since you last looked")
         self._new.setStyleSheet(StyleSheets.get_checkbox_style())
         self._remote = QCheckBox("Remote")
         self._remote.setToolTip("Show remote jobs only")
         self._remote.setStyleSheet(StyleSheets.get_checkbox_style())
-
-        bar = QHBoxLayout()
-        bar.setSpacing(8)
-        bar.addWidget(self._source, 1)
-        bar.addWidget(self._type, 1)
-        bar.addWidget(self._sort, 1)
-        layout.addLayout(bar)
-
         self._count = QLabel("")
         self._count.setStyleSheet(f"color: {c.text_muted}; font-size: 12px; background: transparent;")
-        info_row = QHBoxLayout()
-        info_row.setSpacing(14)
-        info_row.addWidget(self._remote)
-        info_row.addWidget(self._new)
-        info_row.addStretch()
-        info_row.addWidget(self._count)
-        layout.addLayout(info_row)
+
+        # Two compact rows (the table needs the vertical space)
+        row1 = QHBoxLayout()
+        row1.setSpacing(8)
+        search_label = QLabel("Search")
+        search_label.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px; font-weight: 600; background: transparent;")
+        row1.addWidget(search_label)
+        row1.addWidget(self._search, 3)
+        row1.addWidget(self._filter, 2)
+        layout.addLayout(row1)
+
+        row2 = QHBoxLayout()
+        row2.setSpacing(8)
+        row2.addWidget(self._source, 1)
+        row2.addWidget(self._type, 1)
+        row2.addWidget(self._sort, 1)
+        row2.addSpacing(6)
+        row2.addWidget(self._remote)
+        row2.addSpacing(10)
+        row2.addWidget(self._new)
+        layout.addLayout(row2)
 
         self.table = JobTableWidget()
         self.table.setStyleSheet(self.table.styleSheet() + f"""
@@ -318,7 +312,9 @@ class ResultsView(QWidget):
             QTableWidget::item {{ padding: 10px 8px; border-bottom: 1px solid {c.border_light}; }}
             QTableWidget::item:selected {{ background-color: rgba(100, 103, 242, 0.15); color: {c.text_primary}; }}
         """)
+        self.table.setMinimumHeight(260)
         layout.addWidget(self.table, 1)
+        layout.addWidget(self._count)
 
         self.table.job_selected.connect(self.job_selected)
         self.table.job_double_clicked.connect(self.job_double_clicked)

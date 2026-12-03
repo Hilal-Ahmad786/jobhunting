@@ -58,6 +58,47 @@ class SearchHistory:
     def finish(self, search_id: str):
         self._save()
 
+    def backfill(self, jobs: List[Dict], max_age_days: int = 21, gap_minutes: int = 6, min_jobs: int = 3) -> int:
+        """Reconstruct earlier searches from saved jobs: jobs scraped within a few minutes of each other
+        came from the same run. Used once, for searches made before history existed."""
+        if any(r.kind == "backfill" for r in self.records):
+            return 0
+        from datetime import datetime
+        stamped = []
+        for job in jobs:
+            raw = job.get("scraped_date")
+            try:
+                ts = raw.timestamp() if hasattr(raw, "timestamp") else datetime.fromisoformat(str(raw)[:19]).timestamp()
+            except (TypeError, ValueError):
+                continue
+            stamped.append((ts, job))
+        stamped.sort(key=lambda t: t[0])
+        cutoff = time.time() - max_age_days * 86400
+        clusters, current = [], []
+        for ts, job in stamped:
+            if current and ts - current[-1][0] > gap_minutes * 60:
+                clusters.append(current)
+                current = []
+            current.append((ts, job))
+        if current:
+            clusters.append(current)
+        made = 0
+        for cluster in clusters:
+            if len(cluster) < min_jobs or cluster[-1][0] < cutoff:
+                continue
+            record = SearchRecord(label="Earlier search (reconstructed)", ts=cluster[-1][0], kind="backfill",
+                                  keys=[SeenStore.key(j) for _t, j in cluster][:MAX_URLS])
+            self.records.append(record)
+            self._index[record.id] = set(record.keys)
+            made += 1
+        # a marker so this never runs again, even when nothing qualified
+        if made == 0:
+            self.records.append(SearchRecord(label="(no earlier searches found)", ts=0, kind="backfill", keys=[]))
+        self.records.sort(key=lambda r: r.ts, reverse=True)
+        del self.records[MAX_SEARCHES:]
+        self._save()
+        return made
+
     def keys_for(self, search_id: str) -> set:
         """The live set (adding a job to the search updates it), so views stay current while a search runs."""
         return self._index.setdefault(search_id, set())

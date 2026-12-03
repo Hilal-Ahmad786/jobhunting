@@ -156,3 +156,25 @@ def turkish_for(keywords: str) -> Optional[str]:
         if role_norm in key and (best is None or len(role_norm) > len(best[0])):
             best = (role_norm, tr)
     return best[1] if best else None
+
+
+# Turkish -> English (reverse of TURKISH). Several roles share a Turkish title; first wins.
+_EN_BY_NORM: Dict[str, str] = {}
+for _en, _tr in TURKISH.items():
+    _EN_BY_NORM.setdefault(normalize(_tr), _en)
+
+
+def english_for(keywords: str) -> Optional[str]:
+    """English role for a Turkish search ("insaat muhendis" -> "Civil Engineer"), tolerant of word endings."""
+    q = normalize(keywords).split()
+    if not q:
+        return None
+    best = None
+    for tr_norm, en in _EN_BY_NORM.items():
+        words = tr_norm.split()
+        # every typed word must be the start of some word of the Turkish title (muhendis ~ muhendisi)
+        if all(any(w.startswith(t) for w in words) for t in q) and len(q) >= min(2, len(words)):
+            score = len(q) / len(words)
+            if best is None or score > best[0]:
+                best = (score, en)
+    return best[1] if best else None
