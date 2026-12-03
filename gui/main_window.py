@@ -2795,6 +2795,9 @@ class MainWindow(QMainWindow):
         state = "Search cancelled" if self._search_worker and not self._search_worker._running else "Search complete"
         errors = self._search_worker.errors if self._search_worker else []
         self._status_label.setText(f"{state}: {len(jobs)} jobs; {len(errors)} provider issues")
+        if any('extension' in e.lower() for e in errors):
+            self._status_label.setText(self._status_label.text() +
+                                       "  Some browser sources were skipped – use the extension on those sites.")
         hidden = getattr(self._search_worker, 'hidden_location', 0) if self._search_worker else 0
         if hidden:
             place = (self._search_worker._query.get('location') or 'that place')

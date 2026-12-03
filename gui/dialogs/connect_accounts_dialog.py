@@ -107,7 +107,8 @@ class ConnectAccountsDialog(BaseDialog):
 
         note = QLabel("Risk: LinkedIn and Upwork prohibit automation and may restrict accounts. "
                       "The app keeps volume low, never applies or messages for you, and stops at "
-                      "CAPTCHAs/verification instead of working around them.")
+                      "CAPTCHAs/verification (then pauses that site for 24h). Prefer not to automate a site? "
+                      "Use the Chrome extension there instead (Tools → Browser Extension).")
         note.setWordWrap(True)
         note.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
         layout.addWidget(note)

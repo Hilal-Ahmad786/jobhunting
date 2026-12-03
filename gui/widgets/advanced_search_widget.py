@@ -703,7 +703,7 @@ class AdvancedSearchWidget(QWidget):
             if not src.available:
                 cb.setChecked(False)
                 if src.status == "account":
-                    cb.setToolTip("Connect this account first: Tools \u2192 Connect Accounts\u2026")
+                    cb.setToolTip("Not connected. Connect it (Tools \u2192 Connect Accounts) or use the browser extension on this site instead.")
                 else:
                     cb.setToolTip(f"Needs a free API key: set {', '.join(src.env_vars)} in Settings \u2192 API.\n{src.key_url}")
             else:

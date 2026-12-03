@@ -12,6 +12,7 @@ import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import urlsplit, urlunsplit
 
+from core.browser.guard import EXTENSION_HINT, RunGuard
 from core.browser.session import BrowserSession, SessionBlocked, is_connected
 from core.browser.sites import BY_KEY, SiteDef
 from core.database.models import Company, Job, Location
@@ -99,8 +100,15 @@ class BrowserSourceScraper:
 
     def scrape_jobs(self, keywords: str, location: str = "", limit: int = 25) -> List[Job]:
         if self.site.login_required and not is_connected(self.site.key):
-            self.stats["errors"].append(f"{self.site.name}: not connected (Tools → Connect Accounts)")
+            self.stats["errors"].append(
+                f"{self.site.name}: not connected (Tools → Connect Accounts), or {EXTENSION_HINT}")
             return []
+        guard = RunGuard()
+        allowed, why = guard.check(self.site.key)
+        if not allowed:
+            self.stats["errors"].append(f"{self.site.name}: {why}")
+            return []
+        guard.record_run(self.site.key)           # counts even if it fails: a failed attempt is still traffic
         session = BrowserSession.acquire(headless=bool(self.config.get("headless", False)))
         try:
             jobs = self._search(session, keywords, location, limit)
@@ -109,7 +117,8 @@ class BrowserSourceScraper:
                     f"{self.site.name}: page loaded but no job links found ({getattr(self, '_page_info', '?')})")
             return jobs
         except SessionBlocked as exc:
-            self.stats["errors"].append(f"{self.site.name}: {exc}")
+            guard.record_block(self.site.key)     # never push through a challenge: pause this site for 24h
+            self.stats["errors"].append(f"{self.site.name}: {exc}; paused 24h – {EXTENSION_HINT}")
             return []
         except Exception as exc:   # noqa: BLE001
             self.stats["errors"].append(f"{self.site.name}: {exc!s:.120}")

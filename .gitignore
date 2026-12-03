@@ -25,3 +25,4 @@ data/match_profile.json
 data/search_history.json
 data/extension_token.txt
 data/email_seen.json
+data/browser_runs.json
