@@ -28,6 +28,7 @@ import json
 from gui.widgets.base_widgets import (
     TagWidget, SalaryRangeSlider, CollapsibleSection
 )
+from core.utils.role_catalog import all_roles, ROLE_GROUPS
 from core.utils.location_data import suggest as location_suggest, canonical_location
 from gui.widgets.suggest_completer import attach_list_completer, attach_dynamic_completer
 from gui.styles.theme import Theme, StyleSheets
@@ -155,14 +156,7 @@ class AdvancedSearchWidget(QWidget):
         self._keywords_input.returnPressed.connect(self._on_search)
 
         # Add autocomplete
-        keyword_suggestions = [
-            "Python Developer", "JavaScript Developer", "Data Scientist",
-            "DevOps Engineer", "Full Stack Developer", "Frontend Developer",
-            "Backend Developer", "Machine Learning Engineer", "Cloud Architect",
-            "Software Engineer", "Civil Engineer", "Project Manager",
-            "Product Manager", "UX Designer", "UI Designer",
-            "React Developer", "Node.js Developer", "AWS Architect"
-        ]
+        keyword_suggestions = all_roles()
         attach_list_completer(self._keywords_input, keyword_suggestions)
 
         basic_layout.addWidget(self._keywords_input, 3)
@@ -259,7 +253,7 @@ class AdvancedSearchWidget(QWidget):
 
         for type_id, type_name in job_types:
             cb = QCheckBox(type_name)
-            cb.setChecked(type_id == 'it')
+            cb.setChecked(False)   # none ticked = any type (a default filter hid non-IT results)
             cb.setCursor(Qt.CursorShape.PointingHandCursor)
             cb.setStyleSheet(self._get_checkbox_style())
             self._job_type_checkboxes[type_id] = cb
@@ -635,7 +629,6 @@ class AdvancedSearchWidget(QWidget):
 
         for cb in self._job_type_checkboxes.values():
             cb.setChecked(False)
-        self._job_type_checkboxes.get('it', list(self._job_type_checkboxes.values())[0]).setChecked(True)
 
         self._location_type_radios['any'].setChecked(True)
         self._experience_combo.setCurrentIndex(0)
@@ -741,9 +734,20 @@ class AdvancedSearchWidget(QWidget):
             self._update_presets_menu()
             self.preset_saved.emit(name, query)
 
+    def _add_roles_menu(self):
+        """"Browse roles by field": pick a role to fill the keywords box"""
+        roles_menu = self._presets_menu.addMenu("Browse roles by field")
+        for group, roles in ROLE_GROUPS.items():
+            sub = roles_menu.addMenu(group)
+            for role in roles:
+                action = sub.addAction(role)
+                action.triggered.connect(lambda checked=False, r=role: self._keywords_input.setText(r))
+        self._presets_menu.addSeparator()
+
     def _update_presets_menu(self):
         """Update presets dropdown menu"""
         self._presets_menu.clear()
+        self._add_roles_menu()
 
         c = Theme.get_colors()
 

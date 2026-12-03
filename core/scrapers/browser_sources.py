@@ -16,6 +16,7 @@ from core.browser.session import BrowserSession, SessionBlocked, is_connected
 from core.browser.sites import BY_KEY, SiteDef
 from core.database.models import Company, Job, Location
 from core.scrapers.api_sources import infer_job_type, keywords_match
+from core.utils.role_catalog import turkish_for
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,11 @@ class BrowserSourceScraper:
         driver = session.driver
         jobs: List[Job] = []
         seen = set()
+        if self.site.region == "Turkey" or self.site.key == "bionluk":
+            turkish = turkish_for(keywords)
+            if turkish:   # Turkish boards are searched with Turkish titles
+                self.logger.info("Using Turkish title %r for %r", turkish, keywords)
+                keywords = turkish
         url = self.site.search(keywords, location)
         for page in range(self.MAX_PAGES):
             self.logger.info("Opening %s (page %d)", url, page + 1)

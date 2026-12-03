@@ -76,15 +76,18 @@ def location_ok(query_location: str, job_location_text: str, remote: bool = Fals
 
 def infer_job_type(*fields: str) -> JobType:
     text = normalize(" ".join(f for f in fields if f))
-    if re.search(r"\b(civil|construction|structural|geotechnical|surveyor|site engineer|architect)", text):
+    if re.search(r"\b(civil|construction|structural|geotechnical|surveyor|quantity surveyor|site engineer|"
+                 r"architect|insaat|santiye|metraj|statik|reconstruction|earthquake|seismic)", text):
         return JobType.CIVIL_ENGINEERING
-    if re.search(r"\b(software|developer|devops|backend|frontend|full.?stack|data scientist|"
-                 r"machine learning|engineer(ing)? manager|programmer|sre|qa engineer|python|java)", text):
+    if re.search(r"\b(seo|sem|ppc|google ads|meta ads|paid (search|social)|digital marketing|performance marketing|"
+                 r"growth market|social media|content market|marketing|lead generation|conversion|ga4|analytics)\b", text):
+        return JobType.DIGITAL_MARKETING
+    if re.search(r"\b(software|developer|devops|backend|frontend|front.end|back.end|full.?stack|mern|react|next\.?js|"
+                 r"node\.?js|typescript|javascript|python|wordpress|shopify|data (scientist|engineer|analyst)|"
+                 r"machine learning|\bai\b|llm|automation|scraping|programmer|sre|qa engineer|api|mobile app)", text):
         return JobType.IT_PROGRAMMING
     if re.search(r"\b(freelance|contractor)\b", text):
         return JobType.FREELANCE
-    if re.search(r"\b(marketing|seo|content|growth|social media)\b", text):
-        return JobType.DIGITAL_MARKETING
     return JobType.OTHER
 
 
