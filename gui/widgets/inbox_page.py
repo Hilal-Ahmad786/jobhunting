@@ -137,9 +137,12 @@ class InboxPage(QWidget):
         self.table.setShowGrid(False)
         header_view = self.table.horizontalHeader()
         header_view.setMinimumSectionSize(60)
-        for col, width in enumerate((84, 250, 150, 130, 100, 60)):
+        for col, width in enumerate((84, 250, 130, 110, 90, 56)):
             header_view.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
             header_view.resizeSection(col, width)
+        header_view.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)     # title takes the spare room
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.table.currentCellChanged.connect(lambda row, *_: self._show(row))
         left_layout.addWidget(self.table)
         self._splitter.addWidget(left)

@@ -944,11 +944,11 @@ class MainWindow(QMainWindow):
         # Set splitter sizes (40% list, 60% details)
         splitter.setChildrenCollapsible(False)
         list_container.setMinimumWidth(400)
-        list_container.setMinimumHeight(430)
-        details_container.setMinimumWidth(320)
-        splitter.setStretchFactor(0, 3)
+        list_container.setMinimumHeight(600)
+        details_container.setMinimumWidth(340)
+        splitter.setStretchFactor(0, 4)
         splitter.setStretchFactor(1, 2)
-        splitter.setSizes([620, 420])
+        splitter.setSizes([700, 380])
 
         layout.addWidget(splitter, 1)
 

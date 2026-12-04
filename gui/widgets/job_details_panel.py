@@ -23,6 +23,8 @@ from typing import Optional, Dict, Any, List
 
 from gui.widgets.base_widgets import MatchScoreGauge, Badge, Card, TagWidget
 from gui.styles import icons
+from core.ingest.external_jobs import clean_title
+from gui.widgets.flow_layout import FlowLayout
 from gui.styles.theme import Theme, StyleSheets
 
 
@@ -54,6 +56,7 @@ class JobDetailsPanel(QWidget):
         # Scroll area for content
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet(f"""
             QScrollArea {{
@@ -131,7 +134,6 @@ class JobDetailsPanel(QWidget):
                 background-color: {c.bg_secondary};
                 border: 1px solid {c.border_light};
                 border-radius: 16px;
-                padding: 20px;
             }}
         """)
 
@@ -143,21 +145,22 @@ class JobDetailsPanel(QWidget):
         section.setGraphicsEffect(shadow)
 
         layout = QHBoxLayout(section)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(20)
+        layout.setContentsMargins(16, 16, 16, 16)
+        layout.setSpacing(12)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # Company logo placeholder with gradient
         self._logo_label = QLabel()
-        self._logo_label.setFixedSize(72, 72)
+        self._logo_label.setFixedSize(52, 52)
         self._logo_label.setStyleSheet(f"""
             background: {c.primary_gradient};
-            border-radius: 16px;
+            border-radius: 14px;
             color: {c.text_light};
-            font-size: 28px;
+            font-size: 22px;
             font-weight: 700;
         """)
         self._logo_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.addWidget(self._logo_label)
+        layout.addWidget(self._logo_label, 0, Qt.AlignmentFlag.AlignTop)
 
         # Title and company
         title_widget = QWidget()
@@ -168,12 +171,14 @@ class JobDetailsPanel(QWidget):
 
         self._title_label = QLabel()
         self._title_label.setStyleSheet(f"""
-            font-size: 22px;
+            font-size: 19px;
             font-weight: 700;
             color: {c.text_primary};
-            letter-spacing: -0.5px;
+            letter-spacing: -0.3px;
         """)
         self._title_label.setWordWrap(True)
+        self._title_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self._title_label.setMinimumWidth(0)
         title_layout.addWidget(self._title_label)
 
         self._company_label = QLabel()
@@ -186,8 +191,14 @@ class JobDetailsPanel(QWidget):
 
         # Source badge
         self._source_badge = Badge(variant="outline")
-        title_layout.addWidget(self._source_badge, 0, Qt.AlignmentFlag.AlignLeft)
+        self._badge_row = QHBoxLayout()
+        self._badge_row.setContentsMargins(0, 0, 0, 0)
+        self._badge_row.addWidget(self._source_badge, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self._badge_row.addStretch()
+        title_layout.addLayout(self._badge_row)
 
+        title_widget.setMinimumWidth(0)
+        title_widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         layout.addWidget(title_widget, 1)
 
         # Match score gauge
@@ -203,10 +214,10 @@ class JobDetailsPanel(QWidget):
         match_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         gauge_layout.addWidget(match_label)
 
-        self._score_gauge = MatchScoreGauge(size=80)
+        self._score_gauge = MatchScoreGauge(size=64)
         gauge_layout.addWidget(self._score_gauge)
 
-        layout.addWidget(gauge_container)
+        self._badge_row.addWidget(gauge_container, 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
         return section
 
@@ -216,17 +227,16 @@ class JobDetailsPanel(QWidget):
 
         section = QWidget()
         section.setStyleSheet("background: transparent;")
-        layout = QHBoxLayout(section)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        layout = FlowLayout(section, 0, 10, 10)
 
         # Apply button - prominent
         self._apply_btn = QPushButton("  Apply")
         self._apply_btn.setIcon(icons.icon("Check", "#ffffff", 18, 1.9))
         self._apply_btn.setIconSize(QSize(18, 18))
         self._apply_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._apply_btn.setStyleSheet(StyleSheets.get_button_style("success") + "QPushButton { padding: 0 16px; }")
-        self._apply_btn.setMinimumHeight(44)
+        self._apply_btn.setStyleSheet(StyleSheets.get_button_style("success") + "QPushButton { padding: 0 20px; min-width: 0; min-height: 44px; max-height: 44px; }")
+        self._apply_btn.setFixedHeight(44)
+        self._apply_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._apply_btn.clicked.connect(lambda: self.apply_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._apply_btn)
 
@@ -235,8 +245,9 @@ class JobDetailsPanel(QWidget):
         self._bookmark_btn.setIcon(icons.icon("Bookmark", Theme.get_colors().text_primary, 18, 1.7))
         self._bookmark_btn.setIconSize(QSize(18, 18))
         self._bookmark_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._bookmark_btn.setStyleSheet(StyleSheets.get_button_style("secondary") + "QPushButton { padding: 0 16px; }")
-        self._bookmark_btn.setMinimumHeight(44)
+        self._bookmark_btn.setStyleSheet(StyleSheets.get_button_style("secondary") + "QPushButton { padding: 0 20px; min-width: 0; min-height: 44px; max-height: 44px; }")
+        self._bookmark_btn.setFixedHeight(44)
+        self._bookmark_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._bookmark_btn.setCheckable(True)
         self._bookmark_btn.clicked.connect(self._on_bookmark_clicked)
         layout.addWidget(self._bookmark_btn)
@@ -246,17 +257,18 @@ class JobDetailsPanel(QWidget):
         self._optimize_btn.setIcon(icons.icon("Sparkles", "#ffffff", 18, 1.7))
         self._optimize_btn.setIconSize(QSize(18, 18))
         self._optimize_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._optimize_btn.setStyleSheet(StyleSheets.get_button_style("primary") + "QPushButton { padding: 0 16px; }")
-        self._optimize_btn.setMinimumHeight(44)
+        self._optimize_btn.setStyleSheet(StyleSheets.get_button_style("primary") + "QPushButton { padding: 0 20px; min-width: 0; min-height: 44px; max-height: 44px; }")
+        self._optimize_btn.setFixedHeight(44)
+        self._optimize_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._optimize_btn.clicked.connect(lambda: self.optimize_cv_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._optimize_btn)
-
-        layout.addStretch()
 
         # Hide button
         self._hide_btn = QPushButton("Hide")
         self._hide_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._hide_btn.setStyleSheet(StyleSheets.get_button_style("ghost"))
+        self._hide_btn.setStyleSheet(StyleSheets.get_button_style("ghost") + "QPushButton { padding: 0 16px; min-height: 44px; max-height: 44px; }")
+        self._hide_btn.setFixedHeight(44)
+        self._hide_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         self._hide_btn.clicked.connect(lambda: self.hide_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._hide_btn)
 
@@ -283,12 +295,12 @@ class JobDetailsPanel(QWidget):
         self._info_labels = {}
 
         info_items = [
-            ('location', '\u2302', 'Location', 0, 0),
-            ('salary', '\u0024', 'Salary', 0, 1),
-            ('type', '\u2699', 'Job Type', 1, 0),
-            ('employment', '\u23F0', 'Employment', 1, 1),
-            ('posted', '\u2630', 'Posted', 2, 0),
-            ('deadline', '\u2691', 'Deadline', 2, 1),
+            ('location', 'MapPin', 'Location', 0, 0),
+            ('salary', 'Banknotes', 'Salary', 0, 1),
+            ('type', 'Briefcase', 'Job Type', 1, 0),
+            ('employment', 'Clock', 'Employment', 1, 1),
+            ('posted', 'CalendarDays', 'Posted', 2, 0),
+            ('deadline', 'Flag', 'Deadline', 2, 1),
         ]
 
         for key, icon, label, row, col in info_items:
@@ -299,7 +311,8 @@ class JobDetailsPanel(QWidget):
             item_layout.setSpacing(12)
 
             # Icon
-            icon_label = QLabel(icon)
+            icon_label = QLabel()
+            icon_label.setPixmap(icons.pixmap(icon, c.primary, 20, 1.6))
             icon_label.setFixedSize(40, 40)
             icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             icon_label.setStyleSheet(f"""
@@ -405,8 +418,8 @@ class JobDetailsPanel(QWidget):
         exp_layout.setContentsMargins(0, 0, 0, 0)
         exp_layout.setSpacing(8)
 
-        exp_icon = QLabel("\u23F3")
-        exp_icon.setStyleSheet(f"font-size: 16px; color: {c.primary};")
+        exp_icon = QLabel()
+        exp_icon.setPixmap(icons.pixmap("Clock", c.primary, 18, 1.6))
         exp_layout.addWidget(exp_icon)
 
         self._experience_label = QLabel()
@@ -422,8 +435,8 @@ class JobDetailsPanel(QWidget):
         edu_layout.setContentsMargins(0, 0, 0, 0)
         edu_layout.setSpacing(8)
 
-        edu_icon = QLabel("\u2630")
-        edu_icon.setStyleSheet(f"font-size: 16px; color: {c.primary};")
+        edu_icon = QLabel()
+        edu_icon.setPixmap(icons.pixmap("AcademicCap", c.primary, 18, 1.6))
         edu_layout.addWidget(edu_icon)
 
         self._education_label = QLabel()
@@ -444,23 +457,17 @@ class JobDetailsPanel(QWidget):
 
         self._required_skills_widget = QWidget()
         self._required_skills_widget.setStyleSheet("background: transparent;")
-        self._required_skills_layout = QHBoxLayout(self._required_skills_widget)
-        self._required_skills_layout.setContentsMargins(0, 0, 0, 0)
-        self._required_skills_layout.setSpacing(8)
-        self._required_skills_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self._required_skills_layout = FlowLayout(self._required_skills_widget, 0, 8, 8)
         layout.addWidget(self._required_skills_widget)
 
         # Preferred skills
         preferred_title = QLabel("Preferred Skills")
-        preferred_title.setStyleSheet(f"font-weight: 600; font-size: 14px; color: {c.text_primary}; margin-top: 8px;")
+        preferred_title.setStyleSheet(f"font-weight: 600; font-size: 14px; color: {c.text_primary};")
         layout.addWidget(preferred_title)
 
         self._preferred_skills_widget = QWidget()
         self._preferred_skills_widget.setStyleSheet("background: transparent;")
-        self._preferred_skills_layout = QHBoxLayout(self._preferred_skills_widget)
-        self._preferred_skills_layout.setContentsMargins(0, 0, 0, 0)
-        self._preferred_skills_layout.setSpacing(8)
-        self._preferred_skills_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self._preferred_skills_layout = FlowLayout(self._preferred_skills_widget, 0, 8, 8)
         layout.addWidget(self._preferred_skills_widget)
 
         return section
@@ -503,7 +510,7 @@ class JobDetailsPanel(QWidget):
         c = Theme.get_colors()
 
         # Header
-        self._title_label.setText(job.get('title', 'Unknown Position'))
+        self._title_label.setText(clean_title(job.get('title', 'Unknown Position')))
 
         company = job.get('company', {})
         if isinstance(company, dict):
@@ -526,7 +533,7 @@ class JobDetailsPanel(QWidget):
         # Bookmark state
         is_bookmarked = job.get('is_bookmarked', False)
         self._bookmark_btn.setChecked(is_bookmarked)
-        self._bookmark_btn.setText("\u2605  Bookmarked" if is_bookmarked else "\u2606  Bookmark")
+        self._bookmark_btn.setText("  Bookmarked" if is_bookmarked else "  Bookmark")
 
         # Info grid
         location = job.get('location', {})
@@ -650,6 +657,7 @@ class JobDetailsPanel(QWidget):
                     border-radius: 14px;
                     font-size: 12px;
                     font-weight: 500;
+                    border: 1px solid transparent;
                 """)
             layout.addWidget(badge)
 
@@ -657,7 +665,7 @@ class JobDetailsPanel(QWidget):
         """Handle bookmark button click"""
         if self._job:
             self._job['is_bookmarked'] = self._bookmark_btn.isChecked()
-            self._bookmark_btn.setText("\u2605  Bookmarked" if self._bookmark_btn.isChecked() else "\u2606  Bookmark")
+            self._bookmark_btn.setText("  Bookmarked" if self._bookmark_btn.isChecked() else "  Bookmark")
             self.bookmark_clicked.emit(self._job)
 
     def _open_job_url(self):

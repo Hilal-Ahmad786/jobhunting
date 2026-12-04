@@ -27,7 +27,7 @@ def source_for_url(url: str) -> str:
 
 def to_job(item: Dict[str, Any], source: Optional[str] = None, via: str = "extension") -> Optional[Job]:
     """Validate one reported job. Returns None for anything that doesn't look like a real posting."""
-    title = strip_html(item.get("title"), 200).strip()
+    title = clean_title(strip_html(item.get("title"), 200).strip())
     url = str(item.get("url") or "").strip()
     if not (3 <= len(title) <= 200) or urlsplit(url).scheme not in ("http", "https"):
         return None
@@ -44,6 +44,18 @@ def to_job(item: Dict[str, Any], source: Optional[str] = None, via: str = "exten
         posted_date=parse_date(item.get("postedDate")),
         extra_data={"via": via, "source_platform": (source or source_for_url(url)).lower()},
     )
+
+
+_ICON_NAMES = re.compile(r"\b(bookmark_border|bookmark_added|bookmark_add|more_vert|more_horiz|favorite_border|location_on)\b", re.I)
+_CARD_TAIL = re.compile(r"\s+(update\s+\d+\s*(saat|g\u00fcn|dakika|hafta|ay)\b|(Tam|Yar\u0131) zamanl\u0131\b).*$", re.I)
+
+
+def clean_title(title: str) -> str:
+    """Titles scraped from listing cards can carry icon names ("bookmark_border more_vert") and card text
+    ("Tam zamanl\u0131 2 g\u00fcn"). Keep just the job title."""
+    text = _ICON_NAMES.sub(" ", title or "")
+    text = _CARD_TAIL.sub("", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def to_jobs(items: List[Dict[str, Any]], via: str = "extension", limit: int = 300) -> List[Job]:

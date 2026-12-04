@@ -64,7 +64,7 @@ class FlowLayout(QLayout):
         area = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
         x, y, row_h = area.x(), area.y(), 0
         for item in self._items:
-            hint = item.sizeHint()
+            hint = item.sizeHint().expandedTo(item.minimumSize()).boundedTo(item.maximumSize())
             if x + hint.width() > area.right() + 1 and row_h > 0:
                 x = area.x()
                 y += row_h + self._v

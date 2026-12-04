@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Interactive search results: filterable/sortable table, reusable in the page and a pop-out window."""
 
+from core.ingest.external_jobs import clean_title
 from typing import Any, Callable, Dict, List, Optional
 
 from PyQt6.QtCore import Qt, pyqtSignal
@@ -107,9 +108,11 @@ class JobTableWidget(QTableWidget):
         header = self.horizontalHeader()
         header.setStretchLastSection(False)
         header.setMinimumSectionSize(70)
-        for col, width in ((0, 230), (1, 150), (2, 120), (3, 100), (4, 90), (5, 100)):
+        for col, width in ((0, 230), (1, 120), (2, 100), (3, 76), (4, 84), (5, 84)):
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
             header.resizeSection(col, width)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)         # title takes the spare room
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
 
         self.itemClicked.connect(lambda _item: self._emit_selected(self.job_selected))
         self.itemDoubleClicked.connect(lambda _item: self._emit_selected(self.job_double_clicked))
@@ -213,10 +216,10 @@ class JobTableWidget(QTableWidget):
             if isinstance(salary, dict) and salary.get('min_amount'):
                 sal = f"{salary.get('min_amount', 0):,.0f} {salary.get('currency', '')}/{salary.get('period', 'year')}"
             else:
-                sal = 'Not specified'
+                sal = '\u2014'
             posted = job.get('posted_date')
-            posted_str = (posted.strftime('%Y-%m-%d') if hasattr(posted, 'strftime') else str(posted)[:10]) if posted else '--'
-            title = job.get('title', 'Unknown')
+            posted_str = (posted.strftime('%Y-%m-%d') if hasattr(posted, 'strftime') else str(posted)[:10]) if posted else '\u2014'
+            title = clean_title(job.get('title', 'Unknown'))
             if job.get('url') in self._new_urls:
                 title = "\u25cf NEW  " + title
             values = [title, _company_name(job), _location_text(job), sal,
@@ -229,6 +232,9 @@ class JobTableWidget(QTableWidget):
                 restore_row = row
         if restore_row >= 0:
             self.selectRow(restore_row)
+        # Columns that are empty for every row only waste room the title needs
+        self.setColumnHidden(3, bool(self._jobs) and all(self.item(r, 3).text() == '\u2014' for r in range(len(self._jobs))))
+        self.setColumnHidden(5, bool(self._jobs) and all(self.item(r, 5).text() == '\u2014' for r in range(len(self._jobs))))
         self.setUpdatesEnabled(True)
 
     def _emit_selected(self, signal):
@@ -317,6 +323,7 @@ class ResultsView(QWidget):
         """)
         self.table.setMinimumHeight(260)
         layout.addWidget(self.table, 1)
+        self._count.setFixedHeight(22)
         layout.addWidget(self._count)
 
         self.table.job_selected.connect(self.job_selected)

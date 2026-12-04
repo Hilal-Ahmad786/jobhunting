@@ -47,3 +47,10 @@ def test_state_roundtrip(tmp_path):
     assert load_last_sent(path) is None
     save_last_sent("2026-12-04", path)
     assert load_last_sent(path) == "2026-12-04"
+
+
+def test_clean_title_strips_card_junk():
+    from core.ingest.external_jobs import clean_title
+    assert clean_title("C Grafik Tasarımcı Kocaeli İş Yerinde bookmark_border more_vert Tam zamanlı 2 gün") == "C Grafik Tasarımcı Kocaeli İş Yerinde"
+    assert clean_title("Teknik Ofis Mühendisi bookmark_border more_vert Tam zamanlı update 7 saat") == "Teknik Ofis Mühendisi"
+    assert clean_title("Civil Engineer - Remote") == "Civil Engineer - Remote"
