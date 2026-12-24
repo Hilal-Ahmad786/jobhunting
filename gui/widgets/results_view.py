@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Interactive search results: filterable/sortable table, reusable in the page and a pop-out window."""
 
+from core.utils.links import posting_url
 from core.ingest.external_jobs import clean_title
 from typing import Any, Callable, Dict, List, Optional
 
@@ -474,7 +475,7 @@ class ResultsWindow(QWidget):
     def _open_in_browser(job: Dict):
         import webbrowser
         if job.get('url'):
-            webbrowser.open(job['url'])
+            webbrowser.open(posting_url(job))
 
     def sync(self, jobs: List[Dict]):
         """Push the main window's current results (keeps filters/selection)."""

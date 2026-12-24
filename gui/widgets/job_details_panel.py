@@ -12,6 +12,7 @@ Comprehensive job details display with modern design:
 - Similar jobs section
 """
 
+from core.utils.links import posting_url
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFrame, QScrollArea, QSizePolicy, QTextBrowser, QGridLayout,
@@ -671,7 +672,7 @@ class JobDetailsPanel(QWidget):
     def _open_job_url(self):
         """Open job URL in browser"""
         if self._job and self._job.get('url'):
-            QDesktopServices.openUrl(QUrl(self._job['url']))
+            QDesktopServices.openUrl(QUrl(posting_url(self._job)))
 
     def set_user_skills(self, skills: List[str]):
         """Set user skills for matching"""

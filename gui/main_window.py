@@ -51,6 +51,7 @@ from gui.dialogs.settings_dialog import SettingsDialog
 from gui.dialogs.profile_wizard import ProfileWizard
 from gui.dialogs.cv_optimizer_dialog import CVOptimizerDialog
 from gui.dialogs.application_tracker_dialog import ApplicationTrackerDialog
+from core.utils.links import posting_url
 from core.utils.digest import (apply_by_date, apply_reminders, format_digest, is_due, load_last_sent,
                                save_last_sent)
 from gui.dialogs.export_dialog import ExportDialog
@@ -2653,7 +2654,7 @@ class MainWindow(QMainWindow):
         added = self._add_draft_application(job)
         import webbrowser
         if job.get('url'):
-            webbrowser.open(job['url'])
+            webbrowser.open(posting_url(job))
         self._inbox_decided(job, 'approved',
                             f"Approved \u201c{job.get('title', '')}\u201d \u2013 "
                             + ("added to Applications as a draft; the posting is open in your browser."
@@ -2670,7 +2671,7 @@ class MainWindow(QMainWindow):
     def _inbox_open(self, job: Dict):
         import webbrowser
         if job.get('url'):
-            webbrowser.open(job['url'])
+            webbrowser.open(posting_url(job))
 
     def _inbox_undo(self):
         if self._inbox_store.undo() is None:
@@ -2921,7 +2922,7 @@ class MainWindow(QMainWindow):
     def _on_job_double_clicked(self, job: Dict):
         """Handle job double click - open in browser"""
         import webbrowser
-        url = job.get('url')
+        url = posting_url(job)
         if url:
             webbrowser.open(url)
 
@@ -2956,7 +2957,7 @@ class MainWindow(QMainWindow):
     def _on_apply_job(self, job: Dict):
         """Open the posting; track it as a draft (opening a page is not proof of applying)."""
         import webbrowser
-        url = job.get('url')
+        url = posting_url(job)
         if url:
             webbrowser.open(url)
             self._add_draft_application(job)
