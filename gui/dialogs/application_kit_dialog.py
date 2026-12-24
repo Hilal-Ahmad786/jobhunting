@@ -14,14 +14,14 @@ from gui.styles.theme import StyleSheets, Theme
 
 def _btn(text: str, kind: str = "secondary") -> QPushButton:
     b = QPushButton(text)
-    b.setStyleSheet(StyleSheets.get_button_style(kind) + "QPushButton { min-width: 0; padding: 0 16px; }")
+    b.setStyleSheet(StyleSheets.get_button_style(kind) + "QPushButton { min-width: 0; padding: 0 18px; min-height: 40px; max-height: 40px; }")
     return b
 
 
 class ApplicationKitDialog(BaseDialog):
     def __init__(self, job: Optional[Dict], profile: Dict, applications: List[Dict], cv_text: str = "",
                  answers: Optional[AnswerTemplates] = None, parent: Optional[QWidget] = None, start_tab: int = 0):
-        super().__init__(parent=parent, title="Application kit", width=820, height=700)
+        super().__init__(parent=parent, title="Application kit", width=820, height=760)
         self._job, self._profile, self._apps = job or {}, profile or {}, applications or []
         self._cv_text = cv_text or (profile or {}).get("cv_content", "")
         self._answers = answers or AnswerTemplates()

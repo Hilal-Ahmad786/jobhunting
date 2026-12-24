@@ -14,15 +14,15 @@ class BlocklistDialog(BaseDialog):
     changed = pyqtSignal()
 
     def __init__(self, blocklist: Blocklist, parent: Optional[QWidget] = None):
-        super().__init__(parent=parent, title="Blocklist", width=720, height=560)
+        super().__init__(parent=parent, title="Blocklist", width=760, height=640)
         self._bl = blocklist
         self.add_header("Blocklist", "Jobs from these companies, or with these words in the title, are hidden "
                                      "from results, the Review Inbox, the digest and Telegram alerts.")
         layout = self.get_content_layout()
         row = QHBoxLayout()
         row.setSpacing(16)
-        self._company_list = self._column(row, "Companies", "Company name (exact)", "company")
-        self._keyword_list = self._column(row, "Title keywords", "e.g. intern, commission only", "keyword")
+        self._company_list = self._column(row, "Companies", "Company name", "company")
+        self._keyword_list = self._column(row, "Title keywords", "e.g. intern", "keyword")
         layout.addLayout(row, 1)
         note = QLabel("Keywords match whole words only: \u201cintern\u201d hides \u201cIntern \u2013 Marketing\u201d "
                       "but not \u201cInternal Tools Developer\u201d. Placeholder employers such as \u201cUnknown\u201d "
@@ -45,16 +45,16 @@ class BlocklistDialog(BaseDialog):
         edit.setPlaceholderText(placeholder)
         edit.setStyleSheet(StyleSheets.get_input_style())
         add = QPushButton("Add")
-        add.setStyleSheet(StyleSheets.get_button_style("primary"))
+        add.setStyleSheet(StyleSheets.get_button_style("primary") + "QPushButton { min-width: 0; padding: 0 18px; min-height: 40px; max-height: 40px; }")
         add_row.addWidget(edit, 1)
         add_row.addWidget(add)
         box.addLayout(add_row)
         lst = QListWidget()
         lst.setStyleSheet(StyleSheets.get_input_style())
-        lst.setMinimumHeight(260)
+        lst.setMinimumHeight(200)
         box.addWidget(lst, 1)
         remove = QPushButton("Remove selected")
-        remove.setStyleSheet(StyleSheets.get_button_style("secondary"))
+        remove.setStyleSheet(StyleSheets.get_button_style("secondary") + "QPushButton { min-height: 40px; max-height: 40px; }")
         box.addWidget(remove)
         feedback = QLabel("")
         feedback.setStyleSheet(f"font-size: 12px; color: {c.text_muted};")

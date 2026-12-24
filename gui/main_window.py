@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QSplitter, QStackedWidget, QTableWidget,
     QTableWidgetItem, QHeaderView, QStatusBar, QToolBar, QMessageBox,
-    QSystemTrayIcon, QMenu, QProgressBar, QFrame, QTextEdit, QInputDialog, QGridLayout, QScrollArea, QSizePolicy
+    QSystemTrayIcon, QMenu, QProgressBar, QFrame, QTextEdit, QInputDialog, QGridLayout, QScrollArea, QSizePolicy, QFileDialog
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QSettings, QObject, QSize
 from PyQt6.QtGui import QAction, QIcon, QCloseEvent
@@ -33,6 +33,8 @@ from core.ingest.email_alerts import EmailAlertReader
 from core.utils.inbox_store import InboxStore
 from core.utils.blocklist import Blocklist, company_name
 from core.utils.dedupe import dedupe
+from core.utils import weekly_report
+from core.utils.source_status import short_status
 from core.utils.learning import LearnedPreferences
 from core.utils.search_history import SearchHistory
 from core.utils.job_matcher import Matcher, MatchProfile, _age_days
@@ -1952,6 +1954,14 @@ class MainWindow(QMainWindow):
         export_action.triggered.connect(self._open_export_dialog)
         file_menu.addAction(export_action)
 
+        backup_action = QAction("Back up my data...", self)
+        backup_action.triggered.connect(self._backup_data)
+        file_menu.addAction(backup_action)
+
+        restore_action = QAction("Restore from backup...", self)
+        restore_action.triggered.connect(self._restore_data)
+        file_menu.addAction(restore_action)
+
         file_menu.addSeparator()
 
         settings_action = QAction("Settings...", self)
@@ -2011,6 +2021,18 @@ class MainWindow(QMainWindow):
         saved_action = QAction("Saved Searches...", self)
         saved_action.triggered.connect(self._open_saved_searches)
         tools_menu.addAction(saved_action)
+
+        report_action = QAction("Last search: source report...", self)
+        report_action.triggered.connect(self._open_source_report)
+        tools_menu.addAction(report_action)
+
+        market_action = QAction("Market view (roles, cities, skills, pay)...", self)
+        market_action.triggered.connect(self._open_market)
+        tools_menu.addAction(market_action)
+
+        weekly_action = QAction("Send weekly report now (Telegram)", self)
+        weekly_action.triggered.connect(lambda: self._maybe_send_weekly(manual=True))
+        tools_menu.addAction(weekly_action)
 
         kit_action = QAction("Application Kit (cover letter, answers, follow-up)...", self)
         kit_action.triggered.connect(lambda: self._open_application_kit(None))
@@ -2105,6 +2127,8 @@ class MainWindow(QMainWindow):
 
         self._status_label = QLabel("Ready")
         self._status_bar.addWidget(self._status_label, 1)
+        self._status_label.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._status_label.mousePressEvent = self._open_source_report_if_any
 
         self._progress_bar = QProgressBar()
         self._progress_bar.setMaximumWidth(200)
@@ -2181,7 +2205,7 @@ class MainWindow(QMainWindow):
                 except Exception as e:
                     self.logger.warning(f"CV optimizer not available: {e}")
             else:
-                self._status_label.setText("Ready - Add API key for AI features")
+                self._status_label.setText("Ready \u2013 searching works without keys (an OpenAI key is only needed for AI CV rewriting)")
 
             # JobEvaluator is initialized lazily in _get_job_evaluator()
             # because it needs a UserProfile which may not be set at startup
@@ -2431,6 +2455,56 @@ class MainWindow(QMainWindow):
                                       start_tab=start_tab if job else 3)
         dialog.exec()
 
+    def _open_source_report_if_any(self, event):
+        if getattr(self, '_last_search_errors', None):
+            self._open_source_report()
+
+    def _open_source_report(self, *_):
+        from gui.dialogs.source_report_dialog import SourceReportDialog
+        SourceReportDialog(getattr(self, '_last_search_errors', []), self).exec()
+
+    def _open_market(self):
+        from gui.dialogs.market_dialog import MarketDialog
+        MarketDialog(self._jobs, self._get_matcher(), self).exec()
+
+    def _backup_data(self):
+        from core.utils.backup import create_backup
+        default = f"job_hunter_backup_{datetime.now():%Y-%m-%d}.zip"
+        path, _ = QFileDialog.getSaveFileName(self, "Back up my data", default, "Backup (*.zip)")
+        if not path:
+            return
+        try:
+            _zip, count = create_backup(path)
+        except Exception as exc:   # noqa: BLE001
+            QMessageBox.warning(self, "Backup failed", str(exc))
+            return
+        QMessageBox.information(self, "Backup saved",
+                                f"{count} files saved to:\n{path}\n\nIt includes your profile and settings "
+                                "(which may contain API keys) \u2013 keep it private. Browser logins are not included.")
+
+    def _restore_data(self):
+        from core.utils.backup import inspect_backup, restore_backup
+        path, _ = QFileDialog.getOpenFileName(self, "Restore from backup", "", "Backup (*.zip)")
+        if not path:
+            return
+        try:
+            info = inspect_backup(path)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Not a backup", str(exc))
+            return
+        if QMessageBox.question(self, "Restore backup?",
+                                f"Restore {info['files']} files from the backup made {info['created']}?\n\n"
+                                "Your current data is saved first (data/backups). The app must be restarted afterwards.") \
+                != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            restore_backup(path)
+        except Exception as exc:   # noqa: BLE001
+            QMessageBox.warning(self, "Restore failed", str(exc))
+            return
+        QMessageBox.information(self, "Restored", "Done. Close and reopen the app now \u2013 until then, "
+                                "don't use it, or it may overwrite the restored data.")
+
     def _open_blocklist(self):
         from gui.dialogs.blocklist_dialog import BlocklistDialog
         dialog = BlocklistDialog(self._blocklist, self)
@@ -2534,7 +2608,7 @@ class MainWindow(QMainWindow):
     def _start_digest_timer(self):
         self._digest_timer = QTimer(self)
         self._digest_timer.setInterval(60_000)
-        self._digest_timer.timeout.connect(lambda: self._maybe_send_digest(manual=False))
+        self._digest_timer.timeout.connect(lambda: (self._maybe_send_digest(manual=False), self._maybe_send_weekly(manual=False)))
         self._digest_timer.start()
         QTimer.singleShot(45_000, lambda: self._maybe_send_digest(manual=False))   # catch up after launch
 
@@ -2575,6 +2649,27 @@ class MainWindow(QMainWindow):
                 self._status_label.setText("Daily digest sent to Telegram")
             else:
                 self._status_label.setText(f"Digest failed: {error[:100]} (will retry)")
+        self._run_task(lambda: telegram_notifier.send_message(text), done)
+
+    def _maybe_send_weekly(self, manual: bool = False):
+        cfg = self._settings.get('digest', {})
+        now = datetime.now()
+        if not manual and (not cfg.get('weekly', True) or not telegram_notifier.configured()
+                           or not weekly_report.is_due(now, weekly_report.load_last_sent())):
+            return
+        if not telegram_notifier.configured():
+            self._status_label.setText("Set up Telegram in Settings to receive the weekly report")
+            return
+        text = weekly_report.format_report(weekly_report.build_stats(self._applications, self._inbox_store.data))
+
+        def done(result):
+            ok, error = result
+            if ok:
+                if not manual:
+                    weekly_report.save_last_sent(now.date().isoformat())
+                self._status_label.setText("Weekly report sent to Telegram")
+            else:
+                self._status_label.setText(f"Weekly report failed: {error[:100]} (will retry)")
         self._run_task(lambda: telegram_notifier.send_message(text), done)
 
     def _start_email_timer(self):
@@ -2943,6 +3038,7 @@ class MainWindow(QMainWindow):
                     f"(they were remote or worldwide).\n\nFor jobs based in {place}, use the browser sources: "
                     "Connect Accounts \u2192 LinkedIn / Kariyer.net, then tick them under Filters \u2192 Job Sources.\n"
                     "Or tick \u201cAlso include remote / worldwide jobs\u201d to see the remote ones.")
+        self._last_search_errors = list(errors)
         self._status_label.setToolTip("\n".join(errors))
         self._sidebar.set_scraping_status('success', f'Found {len(jobs)} jobs')
         if self._current_search_id:
@@ -2951,6 +3047,9 @@ class MainWindow(QMainWindow):
             self._status_label.setText(
                 f"{state}: {len(jobs)} jobs \u2013 showing this search only. "
                 f"Use the \u201cSearch\u201d dropdown above the table to see all results or an earlier search.")
+        summary = short_status(errors)
+        if summary:
+            self._status_label.setText(self._status_label.text() + "  \u00b7  " + summary)
 
         self._update_stats()
         self._refresh_analytics()

@@ -649,6 +649,10 @@ class SettingsDialog(BaseDialog):
         digest_note.setWordWrap(True)
         digest_note.setStyleSheet(f"color: {c.text_muted}; font-size: 12px;")
         tg_layout.addWidget(digest_note)
+        self._weekly_enabled = QCheckBox("Also send a weekly report on Mondays (applications, response rate, best sources)")
+        self._weekly_enabled.setChecked(bool(digest_cfg.get('weekly', True)))
+        self._weekly_enabled.setStyleSheet(StyleSheets.get_checkbox_style())
+        tg_layout.addWidget(self._weekly_enabled)
         layout.addWidget(tg_card)
 
         # Job-alert emails
@@ -1198,6 +1202,7 @@ class SettingsDialog(BaseDialog):
         self._settings['api_keys']['telegram_chat_id'] = self._tg_chat.text().strip()
         self._settings['digest'] = {
             'enabled': self._digest_enabled.isChecked(),
+            'weekly': self._weekly_enabled.isChecked(),
             'time': self._digest_time.time().toString("HH:mm"),
         }
         self._settings['email'] = {
