@@ -26,3 +26,9 @@ data/search_history.json
 data/extension_token.txt
 data/email_seen.json
 data/browser_runs.json
+
+data/digest_state.json
+data/weekly_state.json
+data/blocklist.json
+data/answer_templates.json
+data/*.zip

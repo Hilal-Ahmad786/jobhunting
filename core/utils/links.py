@@ -10,6 +10,10 @@ def is_jooble(url: str) -> bool:
 
 def posting_url(job: dict) -> str:
     url = (job or {}).get("url") or ""
+    if is_jooble(url):      # a duplicate of the same posting on another board is better than a search
+        for other in (job.get("extra_data") or {}).get("all_urls") or []:
+            if other and not is_jooble(other):
+                return other
     if not is_jooble(url):
         return url
     company = job.get("company") or ""

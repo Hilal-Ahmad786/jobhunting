@@ -12,7 +12,7 @@ Comprehensive job details display with modern design:
 - Similar jobs section
 """
 
-from core.utils.links import posting_url
+from core.utils.links import is_jooble, posting_url
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QFrame, QScrollArea, QSizePolicy, QTextBrowser, QGridLayout,
@@ -36,6 +36,7 @@ class JobDetailsPanel(QWidget):
     bookmark_clicked = pyqtSignal(dict)
     hide_clicked = pyqtSignal(dict)
     optimize_cv_clicked = pyqtSignal(dict)
+    cover_letter_clicked = pyqtSignal(dict)
     similar_job_clicked = pyqtSignal(dict)
 
     def __init__(self, parent: Optional[QWidget] = None):
@@ -264,6 +265,18 @@ class JobDetailsPanel(QWidget):
         self._optimize_btn.clicked.connect(lambda: self.optimize_cv_clicked.emit(self._job) if self._job else None)
         layout.addWidget(self._optimize_btn)
 
+        # Cover letter / application kit
+        self._letter_btn = QPushButton("  Cover Letter")
+        self._letter_btn.setIcon(icons.icon("DocumentText", Theme.get_colors().text_primary, 18, 1.7))
+        self._letter_btn.setIconSize(QSize(18, 18))
+        self._letter_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._letter_btn.setStyleSheet(StyleSheets.get_button_style("secondary") + "QPushButton { padding: 0 20px; min-width: 0; min-height: 44px; max-height: 44px; }")
+        self._letter_btn.setFixedHeight(44)
+        self._letter_btn.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self._letter_btn.setToolTip("Draft a cover letter and see keyword gaps (works offline)")
+        self._letter_btn.clicked.connect(lambda: self.cover_letter_clicked.emit(self._job) if self._job else None)
+        layout.addWidget(self._letter_btn)
+
         # Hide button
         self._hide_btn = QPushButton("Hide")
         self._hide_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -381,6 +394,7 @@ class JobDetailsPanel(QWidget):
 
         # View original button
         view_btn = QPushButton("  View Original Posting")
+        self._view_btn = view_btn
         view_btn.setIcon(icons.icon("ArrowTopRightOnSquare", Theme.get_colors().primary, 18, 1.7))
         view_btn.setIconSize(QSize(18, 18))
         view_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -507,6 +521,8 @@ class JobDetailsPanel(QWidget):
 
         self._no_job_label.setVisible(False)
         self._details_container.setVisible(True)
+        jooble = is_jooble(job.get('url') or '')
+        self._view_btn.setText("  Find posting (Jooble link may be blocked)" if jooble else "  View Original Posting")
 
         c = Theme.get_colors()
 
@@ -553,7 +569,7 @@ class JobDetailsPanel(QWidget):
                 sal_str += f" - ${salary.get('max_amount'):,.0f}"
             sal_str += f" {salary.get('currency', 'USD')}/{salary.get('period', 'year')}"
         else:
-            sal_str = str(salary) if salary else 'Not specified'
+            sal_str = str(salary) if salary else (str((job.get('extra_data') or {}).get('salary_text') or '') or 'Not specified')
         self._info_labels['salary'].setText(sal_str)
 
         job_type = job.get('job_type', {})

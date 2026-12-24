@@ -31,6 +31,9 @@ from core.ingest.external_jobs import to_jobs
 from core.scrapers.browser_sources import clean_url
 from core.ingest.email_alerts import EmailAlertReader
 from core.utils.inbox_store import InboxStore
+from core.utils.blocklist import Blocklist, company_name
+from core.utils.dedupe import dedupe
+from core.utils.learning import LearnedPreferences
 from core.utils.search_history import SearchHistory
 from core.utils.job_matcher import Matcher, MatchProfile, _age_days
 from core.utils.saved_searches import SavedSearchStore, SeenStore, scheduled_sources
@@ -199,6 +202,9 @@ class MainWindow(QMainWindow):
         self._matcher = None
         self._score_cache = {}
         self._inbox_store = InboxStore()
+        self._blocklist = Blocklist()
+        from gui.widgets.results_view import JobTableWidget
+        JobTableWidget.shared_blocklist = self._blocklist
         self._history = SearchHistory()
         self._ingest = _IngestBridge()
         self._extension_server = None
@@ -345,6 +351,7 @@ class MainWindow(QMainWindow):
         self._inbox.save_requested.connect(self._inbox_save)
         self._inbox.open_requested.connect(self._inbox_open)
         self._inbox.prepare_cv_requested.connect(self._on_optimize_cv_for_job)
+        self._inbox.cover_letter_requested.connect(self._open_application_kit)
         self._inbox.undo_requested.connect(self._inbox_undo)
         self._inbox.settings_requested.connect(self._open_match_settings)
         self._inbox.min_score_changed.connect(self._inbox_min_changed)
@@ -935,6 +942,7 @@ class MainWindow(QMainWindow):
         self._job_details.apply_clicked.connect(self._on_apply_job)
         self._job_details.bookmark_clicked.connect(self._on_bookmark_job)
         self._job_details.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
+        self._job_details.cover_letter_clicked.connect(self._open_application_kit)
 
         details_layout = QVBoxLayout(details_container)
         details_layout.setContentsMargins(0, 0, 0, 0)
@@ -2004,6 +2012,14 @@ class MainWindow(QMainWindow):
         saved_action.triggered.connect(self._open_saved_searches)
         tools_menu.addAction(saved_action)
 
+        kit_action = QAction("Application Kit (cover letter, answers, follow-up)...", self)
+        kit_action.triggered.connect(lambda: self._open_application_kit(None))
+        tools_menu.addAction(kit_action)
+
+        block_action = QAction("Blocklist (hide companies / words)...", self)
+        block_action.triggered.connect(self._open_blocklist)
+        tools_menu.addAction(block_action)
+
         digest_action = QAction("Send digest now (Telegram)", self)
         digest_action.triggered.connect(lambda: self._maybe_send_digest(manual=True))
         tools_menu.addAction(digest_action)
@@ -2144,6 +2160,8 @@ class MainWindow(QMainWindow):
 
             # Load existing data
             try:
+                from core.ingest.card_parser import repair_database
+                repair_database()          # clean Kariyer.net rows saved before the card parser existed
                 jobs = self.db_manager.get_jobs(limit=500)
                 from core.utils.job_filters import is_sample
                 jobs = [job for job in jobs if not is_sample(job)]
@@ -2353,6 +2371,7 @@ class MainWindow(QMainWindow):
         window.apply_clicked.connect(self._on_apply_job)
         window.bookmark_clicked.connect(self._on_bookmark_job)
         window.optimize_cv_clicked.connect(self._on_optimize_cv_for_job)
+        window.details.cover_letter_clicked.connect(self._open_application_kit)
         window.closed.connect(lambda w: windows.remove(w) if w in windows else None)
         windows.append(window)
         window.show()
@@ -2402,6 +2421,22 @@ class MainWindow(QMainWindow):
             self._extension_server = None
             self.logger.warning("Extension server not started: %s", exc)
 
+    def _open_application_kit(self, job=None, start_tab: int = 0):
+        from gui.dialogs.application_kit_dialog import ApplicationKitDialog
+        if not isinstance(job, dict):
+            job = None
+            if hasattr(self._jobs_table, 'table'):
+                job = self._jobs_table.table.get_selected_job()
+        dialog = ApplicationKitDialog(job, self._user_profile, self._applications, parent=self,
+                                      start_tab=start_tab if job else 3)
+        dialog.exec()
+
+    def _open_blocklist(self):
+        from gui.dialogs.blocklist_dialog import BlocklistDialog
+        dialog = BlocklistDialog(self._blocklist, self)
+        dialog.changed.connect(lambda: (self._jobs_table.refresh_view(), self._schedule_inbox_refresh()))
+        dialog.exec()
+
     def _open_autosearch_dialog(self):
         from gui.dialogs.autosearch_dialog import AutoSearchDialog
         AutoSearchDialog(AutoSearchPlan.load(), self).exec()
@@ -2435,6 +2470,9 @@ class MainWindow(QMainWindow):
         if not added:
             return
         matcher = self._get_matcher()
+        added = dedupe(self._blocklist.filter(added))
+        if not added:
+            return
         scored = sorted(((matcher.score(j).score, j) for j in added), key=lambda t: -t[0])
         good = [(sc, j) for sc, j in scored if sc >= self._match_profile.min_score]
         if good:
@@ -2609,10 +2647,14 @@ class MainWindow(QMainWindow):
             fade_in(card, 420, delay=120 + i * 80)
 
     def _inbox_candidates(self):
-        """(items, hidden): undecided jobs that pass the match settings, best first."""
+        """(items, hidden): undecided jobs that pass the match settings, best first.
+        Blocked employers/keywords are dropped, duplicates across boards merged, and the score nudged by
+        what you approved/skipped before."""
+        from dataclasses import replace
         matcher, profile = self._get_matcher(), self._match_profile
+        learned = LearnedPreferences(self._inbox_store.data)
         items, hidden = [], 0
-        for job in self._jobs:
+        for job in dedupe(self._blocklist.filter(self._jobs)):
             if self._inbox_store.status(job):
                 continue
             age = _age_days(job)
@@ -2623,6 +2665,14 @@ class MainWindow(QMainWindow):
             result = self._score_cache.get(key)
             if result is None:
                 result = self._score_cache[key] = matcher.score(job)
+            delta, why = learned.adjust(job)
+            reasons = list(result.reasons)
+            if delta:
+                reasons.append(why)
+            also = (job.get('extra_data') or {}).get('also_on') or []
+            if also:
+                reasons.append("Also listed on: " + ", ".join(sorted({a['source'] for a in also if a.get('source')})))
+            result = replace(result, score=max(0, min(100, result.score + delta)), reasons=reasons)
             if result.score < profile.min_score:
                 hidden += 1
                 continue
@@ -2661,6 +2711,10 @@ class MainWindow(QMainWindow):
                                if added else "already in Applications; the posting is open in your browser."))
 
     def _inbox_skip(self, job: Dict, reason: str):
+        if reason == 'bad_company' and self._blocklist.add_company(company_name(job)):
+            self._jobs_table.refresh_view()
+            self._schedule_inbox_refresh()
+            self._status_label.setText(f"{company_name(job)} is now hidden everywhere (Tools \u2192 Blocklist to undo)")
         self._inbox_decided(job, 'skipped', f"Skipped \u201c{job.get('title', '')}\u201d", reason)
 
     def _inbox_save(self, job: Dict):
@@ -2966,6 +3020,8 @@ class MainWindow(QMainWindow):
         """[(sort_key, icon, text, when)] newest first: inbox decisions and tracked applications."""
         entries = []
         for entry in self._inbox_store.data.values():
+            if entry.get('alias'):
+                continue
             ts = entry.get('ts', 0)
             verb = {'approved': 'Approved', 'skipped': 'Skipped', 'saved': 'Saved'}.get(entry.get('status'), 'Reviewed')
             text = f"{verb}: {entry.get('title', '')}" + (f" \u2014 {entry['company']}" if entry.get('company') else "")

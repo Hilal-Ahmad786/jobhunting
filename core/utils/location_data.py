@@ -91,6 +91,22 @@ COUNTRIES: Dict[str, Tuple[List[str], List[str]]] = {
     "New Zealand": (["NZ"], ["Auckland", "Wellington"]),
 }
 
+PROVINCES = [
+    "Adana", "Adıyaman", "Afyonkarahisar", "Ağrı", "Aksaray", "Amasya", "Ankara", "Antalya", "Ardahan", "Artvin",
+    "Aydın", "Balıkesir", "Bartın", "Batman", "Bayburt", "Bilecik", "Bingöl", "Bitlis", "Bolu", "Burdur", "Bursa",
+    "Çanakkale", "Çankırı", "Çorum", "Denizli", "Diyarbakır", "Düzce", "Edirne", "Elazığ", "Erzincan", "Erzurum",
+    "Eskişehir", "Gaziantep", "Giresun", "Gümüşhane", "Hakkari", "Hatay", "Iğdır", "Isparta", "İstanbul", "İzmir",
+    "Kahramanmaraş", "Karabük", "Karaman", "Kars", "Kastamonu", "Kayseri", "Kilis", "Kırıkkale", "Kırklareli",
+    "Kırşehir", "Kocaeli", "Konya", "Kütahya", "Malatya", "Manisa", "Mardin", "Mersin", "Muğla", "Muş", "Nevşehir",
+    "Niğde", "Ordu", "Osmaniye", "Rize", "Sakarya", "Samsun", "Siirt", "Sinop", "Sivas", "Şanlıurfa", "Şırnak",
+    "Tekirdağ", "Tokat", "Trabzon", "Tunceli", "Uşak", "Van", "Yalova", "Yozgat", "Zonguldak",
+]
+
+# every Turkish province is a valid place (suggestions + "in Turkey" matching), not just the big cities
+_tr_aliases, _tr_cities = COUNTRIES["Turkey"]
+_known = {c.lower() for c in _tr_cities}
+COUNTRIES["Turkey"] = (_tr_aliases, _tr_cities + [p for p in PROVINCES if p.lower() not in _known])
+
 SPECIAL = ["Remote", "Remote - Worldwide", "Remote - Europe", "Remote - US"]
 
 

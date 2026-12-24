@@ -74,6 +74,7 @@ TYPE_LABELS = {'it': 'IT / Programming', 'civil': 'Civil engineering', 'marketin
 # -------------------------------------------------------------------- table
 
 class JobTableWidget(QTableWidget):
+    shared_blocklist = None      # one Blocklist shared by every results table/window
     """Job table that keeps the full result set and shows a filtered/sorted view of it."""
 
     job_selected = pyqtSignal(dict)
@@ -176,7 +177,13 @@ class JobTableWidget(QTableWidget):
             self._new_only = new_only
         self.refresh_view()
 
+    def blocked_count(self) -> int:
+        bl = JobTableWidget.shared_blocklist
+        return sum(1 for j in self._all if bl.is_blocked(j)) if bl else 0
+
     def _passes(self, job: Dict) -> bool:
+        if JobTableWidget.shared_blocklist and JobTableWidget.shared_blocklist.is_blocked(job):
+            return False
         if self._source and job.get('source') != self._source:
             return False
         if self._type and str(job.get('job_type', '')) != self._type:
@@ -217,7 +224,7 @@ class JobTableWidget(QTableWidget):
             if isinstance(salary, dict) and salary.get('min_amount'):
                 sal = f"{salary.get('min_amount', 0):,.0f} {salary.get('currency', '')}/{salary.get('period', 'year')}"
             else:
-                sal = '\u2014'
+                sal = str((job.get('extra_data') or {}).get('salary_text') or '') or '\u2014'
             posted = job.get('posted_date')
             posted_str = (posted.strftime('%Y-%m-%d') if hasattr(posted, 'strftime') else str(posted)[:10]) if posted else '\u2014'
             title = clean_title(job.get('title', 'Unknown'))

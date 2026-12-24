@@ -9,6 +9,7 @@ from core.browser.sites import SITES
 from core.database.models import Company, Job, Location
 from core.scrapers.api_sources import infer_job_type, parse_date, strip_html
 from core.scrapers.browser_sources import clean_url
+from core.ingest.card_parser import parse_card
 
 _DOMAIN_TO_NAME = {d: s.name for s in SITES for d in s.domains}
 _EXTRA_NAMES = {"upwork.com": "Upwork", "wellfound.com": "Wellfound", "jooble.org": "Jooble",
@@ -32,12 +33,22 @@ def to_job(item: Dict[str, Any], source: Optional[str] = None, via: str = "exten
     if not (3 <= len(title) <= 200) or urlsplit(url).scheme not in ("http", "https"):
         return None
     location_text = strip_html(item.get("location"), 120).strip()
-    remote = bool(item.get("remote")) or bool(re.search(r"remote|uzaktan|anywhere", f"{location_text} {title}", re.I))
+    company_name = strip_html(item.get("company"), 120).strip()
+    description = strip_html(item.get("description"), 3000)
+    mode = None
+    if "kariyer.net" in url:                    # the card text carries clean title/company/city/mode
+        card = parse_card(description)
+        title = card["title"] or title
+        company_name = card["company"] or company_name
+        location_text = card["location_text"] or location_text
+        mode = card["mode"]
+    remote = bool(item.get("remote")) or mode == "remote" or bool(re.search(r"remote|uzaktan|anywhere", f"{location_text} {title}", re.I))
     return Job(
         title=title,
-        company=Company(name=strip_html(item.get("company"), 120).strip() or "Unknown"),
-        location=Location(city=None if (remote and not location_text) else (location_text or None), is_remote=remote),
-        description=strip_html(item.get("description"), 3000),
+        company=Company(name=company_name or "Unknown"),
+        location=Location(city=None if (remote and not location_text) else (location_text or None), is_remote=remote,
+                          is_hybrid=(mode == "hybrid")),
+        description=description,
         url=clean_url(url),
         source=source or source_for_url(url),
         job_type=infer_job_type(title),
