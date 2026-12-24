@@ -230,6 +230,7 @@ class SettingsDialog(BaseDialog):
                 'jooble': '',
                 'adzuna_app_id': '',
                 'adzuna_app_key': '',
+                'reliefweb': '',
                 'telegram_token': '',
                 'telegram_chat_id': '',
             },
@@ -571,6 +572,7 @@ class SettingsDialog(BaseDialog):
             ('jooble', 'Jooble API key', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'),
             ('adzuna_app_id', 'Adzuna app ID', '8 characters'),
             ('adzuna_app_key', 'Adzuna app key', '32 characters'),
+            ('reliefweb', 'ReliefWeb app name (apidoc.reliefweb.int/#appname)', 'the name ReliefWeb approved for you'),
         ]:
             field_label = QLabel(label)
             field_label.setStyleSheet(f"color: {c.text_secondary}; font-size: 12px; font-weight: 600;")

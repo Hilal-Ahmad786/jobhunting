@@ -394,6 +394,10 @@ class ScraperManager:
                 max_jobs_per_session=25, rate_limit_requests_per_minute=6,
                 enabled=True, config_params={"site_key": _site.key}
             ))
+        self.register_scraper(ScraperConfig(
+            name="ReliefWeb", class_name="ReliefWebScraper", priority=35,
+            max_jobs_per_session=50, rate_limit_requests_per_minute=20
+        ))
         # API-based sources (no HTML scraping)
         for _prio, _name in enumerate(["Remotive", "Arbeitnow", "Jobicy", "Himalayas", "WorkingNomads"], start=36):
             self.register_scraper(ScraperConfig(
@@ -838,6 +842,8 @@ class ScraperManager:
                 return _try_load(["core.scrapers.api_sources"], ["JoobleAPIScraper"])
             elif scraper_name == "Adzuna":
                 return _try_load(["core.scrapers.api_sources"], ["AdzunaAPIScraper"])
+            elif scraper_name == "ReliefWeb":
+                return _try_load(["core.scrapers.api_sources"], ["ReliefWebScraper"])
 
             # === TIER 3 - SPECIALIZED PLATFORMS ===
             elif scraper_name == "StackOverflowJobs":

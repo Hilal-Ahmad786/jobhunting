@@ -366,6 +366,56 @@ class JoobleAPIScraper(ApiSourceScraper):
         return jobs
 
 
+class ReliefWebScraper(ApiSourceScraper):
+    """ReliefWeb jobs (humanitarian / NGO / UN). Official API v2.
+    Needs an approved app name (free): request one at https://apidoc.reliefweb.int/#appname and put it in
+    Settings -> API keys (RELIEFWEB_APPNAME)."""
+    SOURCE = "ReliefWeb"
+    requires_key = True
+
+    FIELDS = ["title", "url", "source", "country", "city", "date", "body", "type", "career_categories", "experience"]
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        appname = os.environ.get("RELIEFWEB_APPNAME", "").strip()
+        if not appname:
+            self.stats["errors"].append("RELIEFWEB_APPNAME not set (request one free at apidoc.reliefweb.int)")
+            return []
+        body: Dict[str, Any] = {
+            "limit": min(limit, 100), "sort": ["date.created:desc"],
+            "query": {"value": keywords, "operator": "OR", "fields": ["title^3", "body"]} if keywords else None,
+            "fields": {"include": self.FIELDS},
+        }
+        body = {k: v for k, v in body.items() if v is not None}
+        wanted = country_of(location)
+        if wanted:
+            body["filter"] = {"field": "country.name", "value": wanted}
+        response = self.safe_request(f"https://api.reliefweb.int/v2/jobs?appname={appname}", method="POST", json=body)
+        if response is None:
+            return []
+        try:
+            items = response.json().get("data", [])
+        except ValueError:
+            self.stats["errors"].append("ReliefWeb returned an unreadable response")
+            return []
+        jobs: List[Job] = []
+        for item in items:
+            f = item.get("fields", {})
+            countries = [c.get("name", "") for c in f.get("country", [])]
+            cities = [c.get("name", "") for c in f.get("city", [])]
+            place = ", ".join(x for x in (cities[:1] + countries[:1]) if x)
+            company = (f.get("source") or [{}])[0].get("name", "")
+            remote = "remote" in normalize(f.get("title", "") + " " + place)
+            exp = (f.get("experience") or [{}])[0].get("name", "")
+            jobs.append(self._job(
+                title=f.get("title"), company=company, description=f.get("body"), url=f.get("url"),
+                location_text=place or ("Remote" if remote else ""), remote=remote,
+                posted=parse_date((f.get("date") or {}).get("created")),
+                employment=str((f.get("type") or [{}])[0].get("name", "full_time")).lower().replace(" ", "_"),
+                tags=[c.get("name", "") for c in f.get("career_categories", [])] + ([exp] if exp else []),
+                country=countries[0] if countries else None))
+        return jobs
+
+
 class AdzunaAPIScraper(ApiSourceScraper):
     """Adzuna official API. Free keys: https://developer.adzuna.com  (ADZUNA_APP_ID / ADZUNA_APP_KEY).
     Adzuna has no Turkey index - supported countries only."""

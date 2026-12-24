@@ -3256,7 +3256,8 @@ class MainWindow(QMainWindow):
         # Job-source API keys -> environment (scrapers read them at call time)
         api_keys = settings.get('api_keys', {})
         for setting_id, env_name in (('jooble', 'JOOBLE_API_KEY'), ('adzuna_app_id', 'ADZUNA_APP_ID'),
-                                     ('adzuna_app_key', 'ADZUNA_APP_KEY')):
+                                     ('adzuna_app_key', 'ADZUNA_APP_KEY'),
+                                     ('reliefweb', 'RELIEFWEB_APPNAME')):
             if api_keys.get(setting_id):
                 os.environ[env_name] = api_keys[setting_id]
         for setting_id, env_name in (('telegram_token', 'TELEGRAM_BOT_TOKEN'), ('telegram_chat_id', 'TELEGRAM_CHAT_ID')):
