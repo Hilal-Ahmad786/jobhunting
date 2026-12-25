@@ -34,21 +34,42 @@ def _ph(value, label: str) -> str:
     return value or f"[{label}]"
 
 
-def job_skills(job: Dict, profile: Dict) -> Dict[str, List[str]]:
-    """Skills the job text mentions, split into ones the profile lists and ones it doesn't."""
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE = re.compile(r"\(?\+\d[\d\s()-]{8,}\d")
+
+
+def cv_facts(cv_text: str) -> Dict[str, str]:
+    """Headline (role line under the name), email and phone as printed on a CV, so a letter matches the CV attached."""
+    lines = [ln.strip() for ln in (cv_text or "").splitlines() if ln.strip()]
+    head = lines[1].split("|")[0].strip() if len(lines) > 1 else ""
+    top = "\n".join(lines[:8])
+    email, phone = _EMAIL.search(top), _PHONE.search(top)
+    return {"title": head, "email": email.group(0) if email else "", "phone": phone.group(0).strip() if phone else ""}
+
+
+def job_skills(job: Dict, profile: Dict, cv_text: str = "") -> Dict[str, List[str]]:
+    """Skills the job text mentions, split into ones the profile / chosen CV lists and ones it doesn't."""
     text = " " + normalize(f"{job.get('title', '')} {str(job.get('description', ''))[:3000]}") + " "
     wanted = [s for s in dict.fromkeys(normalize(s) for s in SKILLS)
               if re.search(rf"(?<![a-z0-9]){re.escape(s)}(?![a-z0-9])", text)]
     mine = {normalize(s) for s in profile.get("skills", [])}
+    if cv_text:
+        cv_norm = " " + normalize(cv_text) + " "
+        mine |= {s for s in wanted if re.search(rf"(?<![a-z0-9]){re.escape(s)}(?![a-z0-9])", cv_norm)}
     return {"have": [s for s in wanted if s in mine], "missing": [s for s in wanted if s not in mine]}
 
 
-def cover_letter(job: Dict, profile: Dict, lang: Optional[str] = None) -> str:
+def cover_letter(job: Dict, profile: Dict, lang: Optional[str] = None, cv_text: str = "") -> str:
+    """With cv_text (the CV chosen for this job) skills, role title and contact line come from that CV."""
     lang = lang or detect_language(job)
+    facts = cv_facts(cv_text) if cv_text else {}
+    profile = {**profile, "email": facts.get("email") or profile.get("email"),
+               "phone": facts.get("phone") or profile.get("phone"),
+               "current_title": profile.get("current_title") or facts.get("title", "")}
     title, company = job.get("title", "the role"), company_name(job)
     if normalize(company) in ("", "unknown"):
         company = "[COMPANY]"
-    skills = job_skills(job, profile)["have"] or [normalize(s) for s in profile.get("skills", [])][:4]
+    skills = job_skills(job, profile, cv_text)["have"] or [normalize(s) for s in profile.get("skills", [])][:4]
     skill_text = ", ".join(skills[:5]) if skills else "[2-3 SKILLS FROM THE JOB AD THAT YOU REALLY HAVE]"
     years = profile.get("experience_years") or 0
     name = _ph(_first_name(profile), "YOUR NAME")

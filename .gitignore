@@ -32,3 +32,6 @@ data/weekly_state.json
 data/blocklist.json
 data/answer_templates.json
 data/*.zip
+
+# Personal documents (CVs etc.) must never be committed
+my_documents/
