@@ -55,7 +55,11 @@ def _compact(text: str) -> str:
 
 
 def _concepts(text: str) -> set:
-    return {_TOKEN_TO_CONCEPT[t] for t in _tokens(text) if t in _TOKEN_TO_CONCEPT}
+    toks = _tokens(text)
+    found = {_TOKEN_TO_CONCEPT[t] for t in toks if t in _TOKEN_TO_CONCEPT}
+    if "software" in toks or "yazilim" in toks:
+        found.discard("engineer")        # "Software Engineer" is a developer role, not an engineering-degree one
+    return found
 
 
 def job_language(job: Dict) -> str:
@@ -182,7 +186,7 @@ class CVLibrary:
             cv.text = _read_pdf(cv.pdf) if cv.pdf else _read_docx(cv.docx) if cv.docx else ""
             lines = [ln.strip() for ln in cv.text.splitlines() if ln.strip()]
             cv.headline = lines[1] if len(lines) > 1 else ""
-            cv.concepts = _concepts(f"{cv.role} {cv.headline}")
+            cv.concepts = _concepts(f"{cv.role} {cv.headline.split('|')[0]}")
         self.cvs = sorted(by_key.values(), key=lambda c: (c.number, c.language))
 
     @staticmethod
