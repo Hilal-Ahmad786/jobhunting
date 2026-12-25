@@ -597,6 +597,12 @@ class CVOptimizerDialog(BaseDialog):
         if self._user_profile.get('cv_content'):
             self._cv_content.setText(self._user_profile['cv_content'])
         cv_layout.addWidget(self._cv_content)
+        self._library_note = QLabel("")
+        self._library_note.setWordWrap(True)
+        self._library_note.setStyleSheet(f"font-size: 12px; color: {c.text_muted};")
+        cv_layout.addWidget(self._library_note)
+        self._library_text = None
+        self._init_library_cv()
 
         layout.addWidget(cv_card)
         layout.addStretch()
@@ -995,6 +1001,31 @@ class CVOptimizerDialog(BaseDialog):
             self._start_optimization()
         elif self._current_step == 3:
             self._export_cv()
+
+    def _init_library_cv(self):
+        """Fill the CV box from the CV library (best match for the selected job) unless the user typed their own text."""
+        from core.utils.cv_library import CVLibrary
+        self._lib = CVLibrary()
+        if not len(self._lib):
+            return
+        self._job_list.currentItemChanged.connect(lambda *_: self._apply_library_cv())
+        if self._jobs and not self._job_list.currentItem() and self._job_list.count():
+            self._job_list.setCurrentRow(0)   # triggers the fill
+        else:
+            self._apply_library_cv()
+
+    def _apply_library_cv(self):
+        item = self._job_list.currentItem()
+        job = item.data(Qt.ItemDataRole.UserRole) if item else (self._jobs[0] if len(self._jobs) == 1 else None)
+        current = self._cv_content.toPlainText().strip()
+        if not job or (current and current != self._library_text):
+            return   # the user pasted/edited their own text: never overwrite it
+        best = self._lib.best_for(job, top=1)
+        if best:
+            self._library_text = best[0].cv.text.strip()
+            self._cv_content.setPlainText(self._library_text)
+            self._library_note.setText(f"Filled from your CV library: {best[0].cv.label} (best match for this job). "
+                                       "The AI result is a text draft \u2013 keep using your designed CV file as the final.")
 
     def _browse_cv(self):
         """Browse for CV file"""
