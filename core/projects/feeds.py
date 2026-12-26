@@ -150,5 +150,21 @@ def hackernews_freelance() -> Result:
     return out, None
 
 
+def ted() -> Result:
+    from core.projects.tenders import ted_tenders
+    return ted_tenders()
+
+
+def worldbank() -> Result:
+    from core.projects.tenders import worldbank_tenders
+    return worldbank_tenders()
+
+
+def alert_emails() -> Result:
+    from core.projects.email_alerts import alert_emails as _alerts
+    return _alerts()
+
+
 FEEDS: Dict[str, Callable[[], Result]] = {
-    "freelancer": freelancer_com, "remoteok": remoteok, "wwr": weworkremotely, "hn": hackernews_freelance}
+    "freelancer": freelancer_com, "remoteok": remoteok, "wwr": weworkremotely, "hn": hackernews_freelance,
+    "ted": ted, "worldbank": worldbank, "alerts": alert_emails}
