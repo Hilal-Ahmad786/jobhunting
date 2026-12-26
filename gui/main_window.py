@@ -2038,6 +2038,10 @@ class MainWindow(QMainWindow):
         kit_action.triggered.connect(lambda: self._open_application_kit(None))
         tools_menu.addAction(kit_action)
 
+        ai_action = QAction("AI shortlist (best jobs for you)...", self)
+        ai_action.triggered.connect(self._open_ai_shortlist)
+        tools_menu.addAction(ai_action)
+
         block_action = QAction("Blocklist (hide companies / words)...", self)
         block_action.triggered.connect(self._open_blocklist)
         tools_menu.addAction(block_action)
@@ -2241,7 +2245,11 @@ class MainWindow(QMainWindow):
         path = Path("data/preferences.json")
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_suffix('.tmp')
-        temporary.write_text(json.dumps({'profile': self._user_profile, 'settings': self._settings}, indent=2))
+        try:
+            extra = {k: v for k, v in json.loads(path.read_text()).items() if k not in ('profile', 'settings')}
+        except (OSError, ValueError):
+            extra = {}   # keeps keys other modules store here, e.g. cv_library_dir
+        temporary.write_text(json.dumps({**extra, 'profile': self._user_profile, 'settings': self._settings}, indent=2))
         temporary.chmod(0o600)
         temporary.replace(path)
 
@@ -2506,6 +2514,107 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "Restored", "Done. Close and reopen the app now \u2013 until then, "
                                 "don't use it, or it may overwrite the restored data.")
 
+    # ------------------------------------------------------------ AI shortlist
+    def _ai_rows(self):
+        from core.utils.cv_library import CVLibrary
+        from core.utils.saved_searches import SeenStore as _Seen
+        if not hasattr(self, '_ai_store'):
+            from core.ai.shortlist import ShortlistStore
+            self._ai_store = ShortlistStore()
+        by_key = {_Seen.key(j): j for j in self._jobs}
+        labels = {c.number: c.label for c in CVLibrary().cvs}
+        rows = []
+        for key, row in self._ai_store.data.items():
+            job = by_key.get(key)
+            if row.get('verdict') != 'apply' or not job or self._inbox_store.status(job):
+                continue
+            if datetime.now().timestamp() - row.get('ts', 0) > 14 * 86400:
+                continue
+            rows.append({**row, 'key': key, 'job': job, 'cv_label': labels.get(row.get('cv'), '')})
+        return sorted(rows, key=lambda r: -r['fit'])
+
+    def _open_ai_shortlist(self):
+        from gui.dialogs.ai_shortlist_dialog import AIShortlistDialog
+
+        def set_daily(on):
+            self._settings.setdefault('ai', {})['daily_shortlist'] = bool(on)
+            self._save_preferences()
+
+        def approve(job):
+            self._inbox_approve(job)
+            self._ai_dialog.refresh()
+
+        self._ai_dialog = AIShortlistDialog(
+            self._ai_rows, lambda: self._run_ai_shortlist(manual=True), approve, self._inbox_open,
+            lambda job: self._open_application_kit(job), self._settings.get('ai', {}).get('daily_shortlist', True),
+            set_daily, self)
+        self._ai_dialog.show()
+
+    def _maybe_run_ai_shortlist(self):
+        from core.ai import shortlist
+        now = datetime.now()
+        if (not self._settings.get('ai', {}).get('daily_shortlist', True) or not os.getenv('OPENAI_API_KEY')
+                or getattr(self, '_ai_busy', False) or not self._jobs
+                or not shortlist.is_due(now, shortlist.load_last_run())
+                or now.timestamp() - getattr(self, '_ai_last_attempt', 0) < 30 * 60):
+            return
+        self._run_ai_shortlist(manual=False)
+
+    def _run_ai_shortlist(self, manual: bool = True):
+        from core.ai import shortlist
+        from core.utils.cv_library import CVLibrary
+        dialog = getattr(self, '_ai_dialog', None)
+
+        def say(text, done=True):
+            self._status_label.setText(text)
+            if dialog is not None and dialog.isVisible():
+                dialog.set_status(text, done)
+
+        key = os.getenv('OPENAI_API_KEY')
+        if not key:
+            say("Add your OpenAI key in Settings to use the AI shortlist")
+            return
+        if getattr(self, '_ai_busy', False):
+            return
+        if not hasattr(self, '_ai_store'):
+            self._ai_store = shortlist.ShortlistStore()
+        items, _ = self._inbox_candidates()
+        candidates = [job for job, _result in items][:40]
+        if not candidates:
+            say("No jobs in the Review Inbox to judge yet")
+            return
+        lib = CVLibrary()
+        cv_options = [{'number': c.number, 'role': c.role, 'language': c.language, 'headline': c.headline} for c in lib.cvs]
+        candidate = shortlist.candidate_summary(self._user_profile, cv_options)
+        valid = [c['number'] for c in cv_options]
+        started, store = datetime.now(), self._ai_store
+        self._ai_busy, self._ai_last_attempt = True, started.timestamp()
+        say(f"AI is reading {len(candidates)} jobs\u2026", done=False)
+
+        def done(result):
+            self._ai_busy = False
+            if result.get('error'):
+                say(f"AI shortlist stopped: {result['error'][:120]} \u2013 {result['judged']} judged")
+            else:
+                say(f"AI shortlist done: {result['judged']} judged")
+                if not manual:
+                    shortlist.save_last_run(started.date().isoformat())
+            rows = self._ai_rows()
+            if dialog is not None and dialog.isVisible():
+                dialog.refresh()
+            fresh = [r for r in rows if r.get('ts', 0) >= started.timestamp()]
+            if not manual and not result.get('error') and telegram_notifier.configured() and result['judged']:
+                self._run_task(lambda: telegram_notifier.send_message(shortlist.format_telegram(fresh)), lambda _r: None)
+            self._refresh_inbox()
+
+        def work():
+            try:
+                return shortlist.run(candidates, candidate, valid, shortlist.openai_complete(key), store)
+            except Exception as exc:   # noqa: BLE001 - never leave the busy flag stuck
+                return {'judged': 0, 'failed': 0, 'error': str(exc), 'pending': len(candidates)}
+
+        self._run_task(work, done)
+
     def _open_blocklist(self):
         from gui.dialogs.blocklist_dialog import BlocklistDialog
         dialog = BlocklistDialog(self._blocklist, self)
@@ -2609,7 +2718,8 @@ class MainWindow(QMainWindow):
     def _start_digest_timer(self):
         self._digest_timer = QTimer(self)
         self._digest_timer.setInterval(60_000)
-        self._digest_timer.timeout.connect(lambda: (self._maybe_send_digest(manual=False), self._maybe_send_weekly(manual=False)))
+        self._digest_timer.timeout.connect(lambda: (self._maybe_send_digest(manual=False), self._maybe_send_weekly(manual=False),
+                                                       self._maybe_run_ai_shortlist()))
         self._digest_timer.start()
         QTimer.singleShot(45_000, lambda: self._maybe_send_digest(manual=False))   # catch up after launch
 
