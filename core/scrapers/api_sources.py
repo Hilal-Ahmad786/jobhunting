@@ -416,6 +416,37 @@ class ReliefWebScraper(ApiSourceScraper):
         return jobs
 
 
+class ReedAPIScraper(ApiSourceScraper):
+    """Reed.co.uk official API (UK jobs). Free key: https://www.reed.co.uk/developers (set REED_API_KEY).
+    Auth is HTTP Basic: the key is the username, the password is empty."""
+    SOURCE = "Reed"
+    requires_key = True
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        key = os.environ.get("REED_API_KEY", "").strip()
+        if not key:
+            self.stats["errors"].append("REED_API_KEY not set (free at reed.co.uk/developers)")
+            return []
+        params = {"keywords": keywords, "resultsToTake": min(limit, 100)}
+        if location and normalize(location) not in ("united kingdom", "uk", "remote"):
+            params["locationName"] = location.split(",")[0].strip()
+        data = self._get_json("https://www.reed.co.uk/api/1.0/search", params=params, auth=(key, ""))
+        jobs: List[Job] = []
+        for item in (data or {}).get("results", []):
+            place = item.get("locationName") or ""
+            posted = None
+            try:
+                posted = datetime.strptime(str(item.get("date", "")), "%d/%m/%Y")
+            except ValueError:
+                pass
+            salary = make_salary(item.get("minimumSalary"), item.get("maximumSalary"), item.get("currency") or "GBP")
+            jobs.append(self._job(
+                title=item.get("jobTitle"), company=item.get("employerName"), description=item.get("jobDescription"),
+                url=item.get("jobUrl"), location_text=place, remote="remote" in normalize(item.get("jobTitle", "") + " " + place),
+                posted=posted, salary=salary, country="United Kingdom"))
+        return jobs
+
+
 class AdzunaAPIScraper(ApiSourceScraper):
     """Adzuna official API. Free keys: https://developer.adzuna.com  (ADZUNA_APP_ID / ADZUNA_APP_KEY).
     Adzuna has no Turkey index - supported countries only."""
