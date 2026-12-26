@@ -447,6 +447,38 @@ class ReedAPIScraper(ApiSourceScraper):
         return jobs
 
 
+class CareerjetAPIScraper(ApiSourceScraper):
+    """Careerjet publisher API v4. Key from the Careerjet publisher account (CAREERJET_API_KEY); the key only works
+    from IP addresses allowed in that account. `location` here is a Careerjet locale code such as en_GB or de_DE."""
+    SOURCE = "Careerjet"
+    requires_key = True
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        key = os.environ.get("CAREERJET_API_KEY", "").strip()
+        if not key:
+            self.stats["errors"].append("CAREERJET_API_KEY not set")
+            return []
+        locale = location if re.fullmatch(r"[a-z]{2}_[A-Z]{2}", location or "") else "en_GB"
+        data = self._get_json(
+            "https://search.api.careerjet.net/v4/query", auth=(key, ""), headers={"Referer": "https://paksofts.com"},
+            params={"locale_code": locale, "keywords": keywords, "user_ip": "127.0.0.1",
+                    "user_agent": "JobHunter/1.0", "page_size": min(limit, 50), "sort": "date"})
+        if isinstance(data, dict) and data.get("type") == "ERROR":
+            self.stats["errors"].append(str(data.get("error"))[:120])
+            return []
+        jobs: List[Job] = []
+        for item in (data or {}).get("jobs", []):
+            place = item.get("locations") or ""
+            jobs.append(self._job(
+                title=item.get("title"), company=item.get("company"), description=item.get("description"),
+                url=item.get("url"), location_text=place,
+                remote="remote" in normalize(item.get("title", "") + " " + place),
+                posted=parse_date(item.get("date")), employment="full_time"))
+            if item.get("salary"):
+                jobs[-1].extra_data["salary_text"] = item["salary"]
+        return jobs
+
+
 class AdzunaAPIScraper(ApiSourceScraper):
     """Adzuna official API. Free keys: https://developer.adzuna.com  (ADZUNA_APP_ID / ADZUNA_APP_KEY).
     Adzuna has no Turkey index - supported countries only."""

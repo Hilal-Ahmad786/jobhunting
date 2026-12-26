@@ -20,6 +20,8 @@ DEFAULTS: Dict = {
     # Jooble's free key allows 100 requests/day and each call may use 2, so keep this list short (<= ~15 calls)
     "jooble_keywords": ["full stack developer", "civil engineer", "seo specialist", "web developer", "python automation"],
     "reed_keywords": ["civil engineer", "site engineer", "full stack developer", "seo specialist", "e-commerce manager"],
+    "careerjet_keywords": ["civil engineer", "site engineer", "full stack developer", "seo specialist"],
+    "careerjet_locales": ["en_GB", "de_DE", "nl_NL", "fr_FR"],
     "jooble_locations": ["remote", "Germany", "Netherlands"],
 }
 
@@ -50,6 +52,9 @@ def plan(cfg: Dict) -> List[tuple]:
         calls.append(("ArbeitnowScraper", kw, "Germany"))
     for kw in cfg["reed_keywords"]:
         calls.append(("ReedAPIScraper", kw, ""))
+    for kw in cfg["careerjet_keywords"]:
+        for loc in cfg["careerjet_locales"]:
+            calls.append(("CareerjetAPIScraper", kw, loc))
     for kw in cfg["jooble_keywords"]:
         for loc in cfg["jooble_locations"]:
             calls.append(("JoobleAPIScraper", kw, loc))
