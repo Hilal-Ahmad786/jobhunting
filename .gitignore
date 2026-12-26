@@ -40,3 +40,6 @@ data/projects.db
 data/project_profile.json
 data/ai_shortlist.json
 data/shortlist_state.json
+data/automation_state.json
+data/application_events.jsonl
+data/reply_seen.json

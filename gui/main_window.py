@@ -2550,6 +2550,31 @@ class MainWindow(QMainWindow):
             set_daily, self)
         self._ai_dialog.show()
 
+    def _maybe_run_background_automation(self):
+        """Project hunt (daily) and interview/rejection mail check (every 2h), off the UI thread."""
+        from core.utils import daily_automation
+        if getattr(self, '_bg_busy', False):
+            return
+        state, now = daily_automation._state(), datetime.now()
+        if not (daily_automation.hunt_due(now, state) or
+                (daily_automation.replies_due(now.timestamp(), state) and daily_automation.mail_credentials())):
+            return
+        self._bg_busy = True
+        snapshot = [dict(a) for a in self._applications]
+
+        def done(_report):
+            self._bg_busy = False
+            self._sync_external_applications()      # pick up new reply events right away
+
+        def work():
+            try:
+                return daily_automation.run_due(snapshot, log=self.logger.info)
+            except Exception as exc:   # noqa: BLE001
+                self.logger.warning("Background automation failed: %s", exc)
+                return {}
+
+        self._run_task(work, done)
+
     def _maybe_run_ai_shortlist(self):
         from core.ai import shortlist
         now = datetime.now()
@@ -2719,7 +2744,7 @@ class MainWindow(QMainWindow):
         self._digest_timer = QTimer(self)
         self._digest_timer.setInterval(60_000)
         self._digest_timer.timeout.connect(lambda: (self._maybe_send_digest(manual=False), self._maybe_send_weekly(manual=False),
-                                                       self._maybe_run_ai_shortlist()))
+                                                       self._maybe_run_ai_shortlist(), self._maybe_run_background_automation()))
         self._digest_timer.start()
         QTimer.singleShot(45_000, lambda: self._maybe_send_digest(manual=False))   # catch up after launch
 
@@ -3435,6 +3460,8 @@ class MainWindow(QMainWindow):
         try:
             changed = maintenance.repair_tracker(self._applications)
             changed += maintenance.merge_external(self._applications, self._inbox_store)
+            from core.ingest import reply_tracker
+            changed += reply_tracker.merge_events(self._applications)
             if changed:
                 self._persist_applications()
                 self.logger.info("Tracker sync: %d entries repaired or added", changed)

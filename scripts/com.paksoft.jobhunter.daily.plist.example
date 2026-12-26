@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Hands-free background jobs with the app CLOSED: daily project hunt + Telegram digest, and a 2-hourly
+     read-only mailbox check for interview / offer / rejection replies. tools/daily_run.py decides what is due,
+     so waking every 30 minutes (and at login) is cheap.
+     Install:  cp scripts/com.paksoft.jobhunter.daily.plist.example ~/Library/LaunchAgents/com.paksoft.jobhunter.daily.plist
+               launchctl load ~/Library/LaunchAgents/com.paksoft.jobhunter.daily.plist
+     Remove:   launchctl unload ~/Library/LaunchAgents/com.paksoft.jobhunter.daily.plist && rm that file -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.paksoft.jobhunter.daily</string>
+  <key>WorkingDirectory</key><string>/Users/hilalahamd/MyRestProjects/JobHunting</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/hilalahamd/MyRestProjects/JobHunting/job_hunter_env/bin/python</string>
+    <string>tools/daily_run.py</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>1800</integer>
+  <key>StandardOutPath</key><string>/Users/hilalahamd/MyRestProjects/JobHunting/data/logs/daily_run.log</string>
+  <key>StandardErrorPath</key><string>/Users/hilalahamd/MyRestProjects/JobHunting/data/logs/daily_run.log</string>
+</dict></plist>
