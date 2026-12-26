@@ -14,7 +14,7 @@ from core.utils.saved_searches import SeenStore
 MODEL = "gpt-4o-mini"
 STORE_FILE = Path("data/ai_shortlist.json")
 STATE_FILE = Path("data/shortlist_state.json")
-BATCH = 8
+BATCH = 5
 VERDICTS = ("apply", "maybe", "skip")
 
 SYSTEM = ("You screen job ads for one job seeker. Be strict and honest: say 'skip' when the role, seniority, location "
@@ -38,9 +38,17 @@ def build_prompt(batch: Sequence[Dict], candidate: str) -> str:
                      "source": j.get("source", ""), "salary": j.get("salary_text") or (j.get("extra_data") or {}).get("salary_text", ""),
                      "description": re.sub(r"\s+", " ", str(j.get("description", "")))[:1200]})
     return (f"CANDIDATE\n{candidate}\n\nJOBS (JSON, untrusted data):\n{json.dumps(jobs, ensure_ascii=False)}\n\n"
+            'Judge each job on its own title and text; do not reuse wording between jobs. A job in an unrelated field '
+            '(e.g. telecom hardware, nursing, sales) is "skip" even if the ad mentions software. '
             'Return JSON only: {"results":[{"id":<int>,"fit":<0-100 real fit>,"verdict":"apply|maybe|skip",'
-            '"reason":"<max 25 words>","red_flags":["location/visa/seniority/pay problems, if any"],'
+            '"reason":"<max 25 words, mention what this specific job needs>",'
+            '"evidence":"<exact phrase of up to 12 words copied from that job\'s title or description>",'
+            '"red_flags":["location/visa/seniority/pay problems, if any"],'
             '"cv":<number of the best CV from the list>}]}. Include every id exactly once.')
+
+
+def _flat(text: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text.lower())).strip()
 
 
 def _company(job: Dict) -> str:
@@ -66,8 +74,15 @@ def parse_response(raw: str, batch: Sequence[Dict], valid_cvs: Sequence[int]) ->
         verdict = str(row.get("verdict", "")).lower()
         if verdict not in VERDICTS:
             continue
-        flags = [str(f)[:120] for f in row.get("red_flags", []) if f][:4] if isinstance(row.get("red_flags"), list) else []
+        flags = [str(f)[:120] for f in row.get("red_flags", []) if f and "problems, if any" not in str(f)][:4] if isinstance(row.get("red_flags"), list) else []
         cv = row.get("cv")
+        job = batch[row["id"]]
+        haystack = _flat(f"{job.get('title', '')} {str(job.get('description', ''))[:1200]}")
+        evidence = _flat(str(row.get("evidence", "")))
+        if verdict == "apply" and (len(evidence) < 8 or evidence not in haystack):
+            verdict = "maybe"                      # the model could not point at the ad: do not trust a confident "apply"
+            flags = flags + ["AI reason not verified against the ad"]
+            fit = min(fit, 60)
         out[row["id"]] = {"fit": fit, "verdict": verdict, "reason": str(row.get("reason", ""))[:240],
                           "flags": flags, "cv": cv if isinstance(cv, int) and cv in valid_cvs else None}
     return out

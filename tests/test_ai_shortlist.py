@@ -4,7 +4,7 @@ from datetime import datetime
 from core.ai import shortlist
 from core.ai.shortlist import ShortlistStore, format_telegram, is_due, parse_response, run
 
-JOBS = [{"title": f"Job {i}", "company": f"Co{i}", "url": f"https://x/{i}", "description": "react"} for i in range(10)]
+JOBS = [{"title": f"Job {i}", "company": f"Co{i}", "url": f"https://x/{i}", "description": "We need a React developer for our team"} for i in range(10)]
 
 
 def fake(results):
@@ -16,7 +16,8 @@ def fake(results):
 
 
 def good(i):
-    return {"fit": 90 - i, "verdict": "apply" if i % 2 == 0 else "skip", "reason": "fits", "red_flags": [], "cv": 8}
+    return {"fit": 90 - i, "verdict": "apply" if i % 2 == 0 else "skip", "reason": "fits", "red_flags": [], "cv": 8,
+            "evidence": "We need a React developer"}
 
 
 def test_run_batches_stores_and_never_rejudges(tmp_path):
@@ -28,18 +29,18 @@ def test_run_batches_stores_and_never_rejudges(tmp_path):
         return fake(good)(system, prompt)
 
     out = run(JOBS, "cand", [8], complete, store, limit=40)
-    assert out["judged"] == 10 and out["error"] == "" and len(calls) == 2        # batches of 8
+    assert out["judged"] == 10 and out["error"] == "" and len(calls) == 2        # batches of 5
     again = run(JOBS, "cand", [8], complete, store)
     assert again["judged"] == 0 and len(calls) == 2                               # cached, no new cost
     picks = ShortlistStore(tmp_path / "s.json").picks()
-    assert len(picks) == 5 and [p["fit"] for p in picks] == sorted((p["fit"] for p in picks), reverse=True)
+    assert len(picks) == 6 and [p["fit"] for p in picks] == sorted((p["fit"] for p in picks), reverse=True)
     assert all(p["verdict"] == "apply" for p in picks)
 
 
 def test_malformed_output_is_dropped_not_trusted():
     batch = JOBS[:3]
     raw = json.dumps({"results": [
-        {"id": 0, "fit": 150, "verdict": "APPLY", "reason": "x" * 999, "red_flags": ["a"] * 9, "cv": 999},
+        {"id": 0, "fit": 150, "verdict": "APPLY", "reason": "x" * 999, "red_flags": ["a"] * 9, "cv": 999, "evidence": "need a React developer"},
         {"id": 1, "fit": "abc", "verdict": "apply"},
         {"id": 7, "fit": 50, "verdict": "apply"},
         {"id": 2, "fit": 40, "verdict": "hire-now"},
@@ -63,8 +64,8 @@ def test_api_failure_keeps_earlier_batches(tmp_path):
         return fake(good)(system, prompt)
 
     out = run(JOBS, "cand", [8], complete, store)
-    assert out["judged"] == 8 and "rate limit" in out["error"]
-    assert len(ShortlistStore(tmp_path / "s.json").data) == 8
+    assert out["judged"] == 5 and "rate limit" in out["error"]
+    assert len(ShortlistStore(tmp_path / "s.json").data) == 5
 
 
 def test_prompt_marks_job_text_untrusted_and_is_bounded():
@@ -80,3 +81,12 @@ def test_daily_schedule_and_telegram_text():
     text = format_telegram([{"fit": 92, "title": "A <b>", "company": "B&C", "reason": "good"}])
     assert "92%" in text and "&lt;b&gt;" in text and "B&amp;C" in text
     assert "nothing" in format_telegram([])
+
+
+def test_apply_without_real_evidence_is_downgraded():
+    batch = [{"title": "RF Engineer", "description": "Deploy small cell antennas"}]
+    fake_raw = lambda ev: json.dumps({"results": [{"id": 0, "fit": 90, "verdict": "apply", "reason": "r", "evidence": ev, "cv": 8}]})  # noqa: E731
+    made_up = parse_response(fake_raw("full-stack developer role"), batch, [8])[0]
+    assert made_up["verdict"] == "maybe" and made_up["fit"] == 60 and made_up["flags"]
+    real = parse_response(fake_raw("Deploy small cell antennas"), batch, [8])[0]
+    assert real["verdict"] == "apply" and real["fit"] == 90
