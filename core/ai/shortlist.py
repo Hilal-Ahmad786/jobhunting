@@ -114,11 +114,56 @@ class ShortlistStore:
         return sorted(rows, key=lambda v: -v.get("fit", 0))
 
 
+CLOSED_PHRASES = ("no longer accepting", "no longer available", "job is closed", "position has been filled",
+                  "this job has expired", "job has expired", "listing has expired", "no longer open",
+                  "ilan yayından kaldırıldı", "başvuruları artık kabul etmiyor", "ilan süresi dolmuş",
+                  "ilan kapanmıştır", "başvuruya kapalı", "this position is no longer", "applications are closed")
+
+
+def url_is_open(url: str, timeout: int = 8) -> Optional[bool]:
+    """False = clearly closed (HTTP 404/410 or a 'closed' phrase), True = looks open,
+    None = could not tell (bot wall, timeout, odd error). Unknown is never treated as closed."""
+    import urllib.error
+    import urllib.request
+    if not url.startswith("http"):
+        return None
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh) JobHunter/1.0"})
+    try:
+        import ssl
+        try:
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except ImportError:
+            ctx = ssl.create_default_context()
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            text = resp.read(400_000).decode("utf-8", "ignore").lower()
+    except urllib.error.HTTPError as exc:
+        return False if exc.code in (404, 410) else None
+    except Exception:      # noqa: BLE001 - network trouble means unknown
+        return None
+    return False if any(p in text for p in CLOSED_PHRASES) else True
+
+
 def run(candidates: Sequence[Dict], candidate: str, valid_cvs: Sequence[int], complete: Callable[[str, str], str],
-        store: ShortlistStore, limit: int = 40, progress: Optional[Callable[[int, int], None]] = None) -> Dict:
+        store: ShortlistStore, limit: int = 40, progress: Optional[Callable[[int, int], None]] = None,
+        is_open: Optional[Callable[[str], Optional[bool]]] = None) -> Dict:
     """Judge up to `limit` jobs not judged before. `complete(system, prompt) -> raw JSON text` is injected
     (OpenAI in the app, a fake in tests). Returns counts; results land in the store."""
-    todo = [j for j in candidates if store.get(j) is None][:limit]
+    todo = []
+    closed = 0
+    for j in candidates:
+        if store.get(j) is not None:
+            continue
+        if is_open is not None and is_open(j.get("url", "")) is False:
+            store.data[SeenStore.key(j)] = {"fit": 0, "verdict": "skip", "reason": "Posting is closed.", "flags": ["closed"],
+                                            "cv": None, "title": j.get("title", ""), "company": _company(j),
+                                            "url": j.get("url", ""), "source": j.get("source", ""),
+                                            "ts": datetime.now().timestamp()}
+            closed += 1
+            continue
+        todo.append(j)
+        if len(todo) >= limit:
+            break
     done = failed = 0
     for start in range(0, len(todo), BATCH):
         batch = todo[start:start + BATCH]
@@ -126,7 +171,7 @@ def run(candidates: Sequence[Dict], candidate: str, valid_cvs: Sequence[int], co
             raw = complete(SYSTEM, build_prompt(batch, candidate))
         except Exception as exc:      # noqa: BLE001 - one bad call must not lose the batches already stored
             store.save()
-            return {"judged": done, "failed": len(todo) - done, "error": str(exc)[:200], "pending": len(todo) - done}
+            return {"judged": done, "failed": len(todo) - done, "closed": closed, "error": str(exc)[:200], "pending": len(todo) - done}
         for job, res in zip(batch, parse_response(raw, batch, valid_cvs)):
             if res is None:
                 failed += 1
@@ -138,7 +183,7 @@ def run(candidates: Sequence[Dict], candidate: str, valid_cvs: Sequence[int], co
         if progress:
             progress(min(start + BATCH, len(todo)), len(todo))
     store.save()
-    return {"judged": done, "failed": failed, "error": "", "pending": 0}
+    return {"judged": done, "failed": failed, "closed": closed, "error": "", "pending": 0}
 
 
 def openai_complete(api_key: str, model: str = MODEL) -> Callable[[str, str], str]:

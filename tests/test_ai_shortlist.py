@@ -90,3 +90,24 @@ def test_apply_without_real_evidence_is_downgraded():
     assert made_up["verdict"] == "maybe" and made_up["fit"] == 60 and made_up["flags"]
     real = parse_response(fake_raw("Deploy small cell antennas"), batch, [8])[0]
     assert real["verdict"] == "apply" and real["fit"] == 90
+
+
+def test_closed_postings_are_skipped_before_judging(tmp_path):
+    store = ShortlistStore(tmp_path / "s.json")
+    jobs = [{"title": "Open Dev", "company": "A", "url": "https://x/open", "description": "python react developer"},
+            {"title": "Old Dev", "company": "B", "url": "https://x/closed", "description": "python react developer"}]
+    calls = []
+
+    def complete(system, prompt):
+        calls.append(prompt)
+        return '{"results":[{"id":0,"fit":80,"verdict":"apply","reason":"r","evidence":"python react developer","red_flags":[],"cv":1}]}'
+
+    res = run(jobs, "cand", [1], complete, store, is_open=lambda u: False if u.endswith("closed") else True)
+    assert res["closed"] == 1 and res["judged"] == 1
+    assert "Old Dev" not in calls[0]
+    assert [p["title"] for p in store.picks()] == ["Open Dev"]
+
+
+def test_url_is_open_unknown_on_bad_scheme():
+    from core.ai.shortlist import url_is_open
+    assert url_is_open("not a url") is None

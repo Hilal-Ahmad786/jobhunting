@@ -2634,7 +2634,7 @@ class MainWindow(QMainWindow):
 
         def work():
             try:
-                return shortlist.run(candidates, candidate, valid, shortlist.openai_complete(key), store)
+                return shortlist.run(candidates, candidate, valid, shortlist.openai_complete(key), store, is_open=shortlist.url_is_open)
             except Exception as exc:   # noqa: BLE001 - never leave the busy flag stuck
                 return {'judged': 0, 'failed': 0, 'error': str(exc), 'pending': len(candidates)}
 
