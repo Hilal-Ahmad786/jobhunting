@@ -2265,6 +2265,7 @@ class MainWindow(QMainWindow):
                 self._applications = json.loads(path.read_text())
             except (ValueError, OSError) as exc:
                 self.logger.warning("Could not load applications: %s", exc)
+        self._sync_external_applications()
         preferences = Path('data/preferences.json')
         if preferences.exists():
             try:
@@ -2777,6 +2778,7 @@ class MainWindow(QMainWindow):
 
     def _refresh_inbox(self):
         self._inbox_refresh_pending = False
+        self._sync_external_applications()
         profile = self._match_profile
         items, hidden = self._inbox_candidates()
         hint = (f"{hidden} lower-scoring or older jobs are hidden (min match {profile.min_score}%). "
@@ -3316,6 +3318,18 @@ class MainWindow(QMainWindow):
         )
         dialog.application_updated.connect(self._on_applications_updated)
         dialog.exec()
+
+    def _sync_external_applications(self):
+        """Clean noisy tracker titles and merge applications made outside the app (browser agent / by hand)."""
+        from core.utils import maintenance
+        try:
+            changed = maintenance.repair_tracker(self._applications)
+            changed += maintenance.merge_external(self._applications, self._inbox_store)
+            if changed:
+                self._persist_applications()
+                self.logger.info("Tracker sync: %d entries repaired or added", changed)
+        except Exception as exc:  # never block startup on a sync problem
+            self.logger.warning("External application sync failed: %s", exc)
 
     def _persist_applications(self):
         import json
