@@ -43,3 +43,15 @@ data/shortlist_state.json
 data/automation_state.json
 data/application_events.jsonl
 data/reply_seen.json
+
+# Runtime data created by the app and the background job (personal, never commit)
+data/ai_shortlist.json
+data/shortlist_state.json
+data/automation_state.json
+data/autosearch.json
+data/job_feeds.json
+data/external_applications.jsonl
+data/application_events.jsonl
+data/reply_seen*.json
+data/cv_templates/
+data/exports/
