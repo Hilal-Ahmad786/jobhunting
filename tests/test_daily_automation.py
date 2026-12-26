@@ -39,7 +39,7 @@ def test_job_feeds_saves_only_new_well_scored(tmp_path):
             return SimpleNamespace(score=80 if d["title"] == "Good" else 10)
 
     cfg = {**job_feeds.DEFAULTS, "adzuna_keywords": ["a"], "adzuna_countries": ["Germany"], "remote_sources": [],
-           "arbeitnow_keywords": [], "jooble_keywords": [], "reed_keywords": [], "careerjet_keywords": []}
+           "arbeitnow_keywords": [], "jooble_keywords": [], "reed_keywords": [], "careerjet_keywords": [], "bundesagentur_keywords": []}
     res = job_feeds.run(db, cfg, lambda n: Fake(), M(), log=lambda *_: None)
     assert res["saved"] == 1 and res["below_score"] == 1
     res = job_feeds.run(db, cfg, lambda n: Fake(), M(), log=lambda *_: None)

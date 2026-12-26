@@ -22,6 +22,7 @@ DEFAULTS: Dict = {
     "reed_keywords": ["civil engineer", "site engineer", "full stack developer", "seo specialist", "e-commerce manager"],
     "careerjet_keywords": ["civil engineer", "site engineer", "full stack developer", "seo specialist"],
     "careerjet_locales": ["en_GB", "de_DE", "nl_NL", "fr_FR"],
+    "bundesagentur_keywords": ["Bauingenieur", "Fullstack Entwickler", "Webentwickler", "SEO", "Python Entwickler"],
     "jooble_locations": ["remote", "Germany", "Netherlands"],
 }
 
@@ -55,6 +56,8 @@ def plan(cfg: Dict) -> List[tuple]:
     for kw in cfg["careerjet_keywords"]:
         for loc in cfg["careerjet_locales"]:
             calls.append(("CareerjetAPIScraper", kw, loc))
+    for kw in cfg["bundesagentur_keywords"]:
+        calls.append(("BundesagenturScraper", kw, "Germany"))
     for kw in cfg["jooble_keywords"]:
         for loc in cfg["jooble_locations"]:
             calls.append(("JoobleAPIScraper", kw, loc))

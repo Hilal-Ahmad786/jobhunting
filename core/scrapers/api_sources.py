@@ -479,6 +479,38 @@ class CareerjetAPIScraper(ApiSourceScraper):
         return jobs
 
 
+class BundesagenturScraper(ApiSourceScraper):
+    """German Federal Employment Agency job search (largest German job database; no sign-up).
+    Documented at https://github.com/bundesAPI/jobsuche-api - the public client id is sent as X-API-Key.
+    Search results carry no job description, so the title and occupation names stand in for it."""
+    SOURCE = "Bundesagentur"
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        params = {"was": keywords, "size": min(limit, 50), "angebotsart": 1, "pav": "false", "veroeffentlichtseit": 14}
+        if location and normalize(location) not in ("germany", "deutschland", "remote"):
+            params["wo"] = location.split(",")[0].strip()
+        data = self._get_json("https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs",
+                              params=params, headers={"X-API-Key": "jobboerse-jobsuche"})
+        jobs: List[Job] = []
+        for item in (data or {}).get("ergebnisliste", []):
+            ref = item.get("referenznummer")
+            if not ref:
+                continue
+            addr = ((item.get("stellenlokationen") or [{}])[0]).get("adresse") or {}
+            place = ", ".join(x for x in (addr.get("ort"), "Germany") if x)
+            occupations = ", ".join(item.get("alleBerufe") or [item.get("hauptberuf") or ""])
+            title = item.get("stellenangebotsTitel") or item.get("hauptberuf")
+            salary = make_salary(item.get("gehaltsspanneVon"), item.get("gehaltsspanneBis"), "EUR")
+            jobs.append(self._job(
+                title=title, company=item.get("firma") or "Unknown",
+                description=f"{title}. Occupation: {occupations}. Location: {place}. Posted in Germany (Bundesagentur fuer Arbeit).",
+                url=item.get("externeUrl") or f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
+                location_text=place, remote=False, salary=salary,
+                posted=parse_date(item.get("datumErsteVeroeffentlichung")), country="Germany",
+                employment="full_time" if item.get("arbeitszeitVollzeit") else "part_time"))
+        return jobs
+
+
 class AdzunaAPIScraper(ApiSourceScraper):
     """Adzuna official API. Free keys: https://developer.adzuna.com  (ADZUNA_APP_ID / ADZUNA_APP_KEY).
     Adzuna has no Turkey index - supported countries only."""
