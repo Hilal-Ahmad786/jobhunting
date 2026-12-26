@@ -23,6 +23,12 @@ DEFAULTS: Dict = {
     "careerjet_keywords": ["civil engineer", "site engineer", "full stack developer", "seo specialist"],
     "careerjet_locales": ["en_GB", "de_DE", "nl_NL", "fr_FR"],
     "bundesagentur_keywords": ["Bauingenieur", "Fullstack Entwickler", "Webentwickler", "SEO", "Python Entwickler"],
+    # Company career pages (public ATS APIs). Format 'ats:token'. Add your own: greenhouse / lever / ashby / workable.
+    "watchlist": ["greenhouse:gitlab", "greenhouse:cloudflare", "greenhouse:figma", "greenhouse:datadog", "greenhouse:mongodb",
+                  "greenhouse:elastic", "greenhouse:vercel", "greenhouse:stripe", "greenhouse:asana", "greenhouse:pagerduty",
+                  "greenhouse:fastly", "greenhouse:dropbox", "greenhouse:twilio", "greenhouse:coinbase",
+                  "greenhouse:hubspotjobs", "greenhouse:canonical", "lever:palantir", "ashby:supabase", "ashby:posthog",
+                  "ashby:linear", "ashby:notion", "ashby:ramp", "ashby:openai", "ashby:zapier", "ashby:sanity"],
     "jooble_locations": ["remote", "Germany", "Netherlands"],
 }
 
@@ -58,6 +64,8 @@ def plan(cfg: Dict) -> List[tuple]:
             calls.append(("CareerjetAPIScraper", kw, loc))
     for kw in cfg["bundesagentur_keywords"]:
         calls.append(("BundesagenturScraper", kw, "Germany"))
+    for entry in cfg["watchlist"]:
+        calls.append(("CompanyCareersScraper", entry, ""))
     for kw in cfg["jooble_keywords"]:
         for loc in cfg["jooble_locations"]:
             calls.append(("JoobleAPIScraper", kw, loc))
@@ -68,6 +76,7 @@ def run(db_path: str = "data/job_hunter.db", cfg: Optional[Dict] = None, make_sc
         matcher=None, log: Callable[[str], None] = print) -> Dict:
     from core.database.database_manager import DatabaseManager
     from core.scrapers import api_sources
+    from core.utils import visa
     from core.utils.job_matcher import Matcher, MatchProfile
     cfg = cfg or load_config()
     make_scraper = make_scraper or (lambda name: getattr(api_sources, name)())
@@ -96,6 +105,12 @@ def run(db_path: str = "data/job_hunter.db", cfg: Optional[Dict] = None, make_sc
             if score < cfg["min_score"]:
                 low += 1
                 continue
+            flag = visa.signal(f"{job.title} {job.description}")
+            score += visa.score_adjust(flag, bool(job.location.is_remote))
+            if score < cfg["min_score"]:
+                low += 1
+                continue
+            job.extra_data["visa"] = flag
             job.match_score = score
             manager.save_job(job)
             saved += 1

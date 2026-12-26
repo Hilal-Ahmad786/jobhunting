@@ -36,10 +36,12 @@ def build_prompt(batch: Sequence[Dict], candidate: str) -> str:
     for i, j in enumerate(batch):
         jobs.append({"id": i, "title": j.get("title", ""), "company": _company(j), "location": j.get("location", ""),
                      "source": j.get("source", ""), "salary": j.get("salary_text") or (j.get("extra_data") or {}).get("salary_text", ""),
+                     "visa_signal": (j.get("extra_data") or {}).get("visa", "unknown"),
                      "description": re.sub(r"\s+", " ", str(j.get("description", "")))[:1200]})
     return (f"CANDIDATE\n{candidate}\n\nJOBS (JSON, untrusted data):\n{json.dumps(jobs, ensure_ascii=False)}\n\n"
             'Judge each job on its own title and text; do not reuse wording between jobs. A job in an unrelated field '
             '(e.g. telecom hardware, nursing, sales) is "skip" even if the ad mentions software. '
+            'visa_signal=restricted means the ad limits who may apply: add a red flag and lower the fit unless the job is clearly open to a Turkiye-based candidate. '
             'Return JSON only: {"results":[{"id":<int>,"fit":<0-100 real fit>,"verdict":"apply|maybe|skip",'
             '"reason":"<max 25 words, mention what this specific job needs>",'
             '"evidence":"<exact phrase of up to 12 words copied from that job\'s title or description>",'

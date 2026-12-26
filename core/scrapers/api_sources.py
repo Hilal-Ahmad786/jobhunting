@@ -633,3 +633,64 @@ class WeWorkRemotelyRSSScraper(ApiSourceScraper):
             if len(jobs) >= limit:
                 break
         return jobs
+
+
+class CompanyCareersScraper(ApiSourceScraper):
+    """Openings straight from a company's own applicant-tracking page through the public job-board APIs of Greenhouse,
+    Lever, Ashby and Workable. `keywords` is 'ats:token' (for example 'greenhouse:gitlab'). Only roles whose title looks
+    relevant to the candidate are returned; each links to the employer's own posting."""
+    SOURCE = "Company careers"
+    TITLE_OK = re.compile(r"full[- ]?stack|front[- ]?end|back[- ]?end|web|software|developer|engineer|seo|marketing|growth|"
+                          r"e-?commerce|wordpress|python|automation|civil|structural|ai\b|integration|solutions", re.I)
+    TITLE_NO = re.compile(r"\b(staff|principal|director|vp|vice president|head of|intern|internship|recruit\w*|"
+                          r"sales|account executive|support|counsel|legal|finance|accountant|hr\b|people)\b", re.I)
+
+    def _ok(self, title: str) -> bool:
+        return bool(self.TITLE_OK.search(title or "")) and not self.TITLE_NO.search(title or "")
+
+    def scrape_jobs(self, keywords: str, location: str = "", limit: int = 50) -> List[Job]:
+        ats, _, token = (keywords or "").partition(":")
+        token = token.strip()
+        if not token:
+            return []
+        jobs: List[Job] = []
+        label = f"Careers: {token}"
+
+        def add(**kw):
+            if self._ok(kw["title"]) and kw.get("url"):
+                job = self._job(**kw)
+                job.source = label
+                job.extra_data["company_ats"] = ats
+                jobs.append(job)
+
+        if ats == "greenhouse":
+            data = self._get_json(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs", params={"content": "true"})
+            for j in (data or {}).get("jobs", []):
+                place = (j.get("location") or {}).get("name", "")
+                add(title=j.get("title"), company=token.title(), description=j.get("content"), url=j.get("absolute_url"),
+                    location_text=place, remote="remote" in normalize(place), posted=parse_date(j.get("updated_at")))
+        elif ats == "lever":
+            data = self._get_json(f"https://api.lever.co/v0/postings/{token}", params={"mode": "json"})
+            for j in data if isinstance(data, list) else []:
+                cat = j.get("categories") or {}
+                place = cat.get("location") or ""
+                add(title=j.get("text"), company=token.title(), description=j.get("descriptionPlain"), url=j.get("hostedUrl"),
+                    location_text=place, remote=(j.get("workplaceType") == "remote" or "remote" in normalize(place)),
+                    posted=parse_date(j.get("createdAt") and int(j["createdAt"]) // 1000),
+                    employment=str(cat.get("commitment") or "full_time").lower().replace(" ", "_"))
+        elif ats == "ashby":
+            data = self._get_json(f"https://api.ashbyhq.com/posting-api/job-board/{token}")
+            for j in (data or {}).get("jobs", []):
+                add(title=j.get("title"), company=token.title(), description=j.get("descriptionPlain") or j.get("descriptionHtml"),
+                    url=j.get("jobUrl"), location_text=j.get("location") or "", remote=bool(j.get("isRemote")),
+                    posted=parse_date(j.get("publishedAt")))
+        elif ats == "workable":
+            data = self._get_json(f"https://apply.workable.com/api/v1/widget/accounts/{token}", params={"details": "true"})
+            for j in (data or {}).get("jobs", []):
+                place = ", ".join(x for x in (j.get("city"), j.get("country")) if x)
+                add(title=j.get("title"), company=(data or {}).get("name") or token.title(), description=j.get("description"),
+                    url=j.get("url") or j.get("shortlink"), location_text=place, remote=bool(j.get("telecommuting")),
+                    posted=parse_date(j.get("published_on")))
+        else:
+            self.stats["errors"].append(f"unknown ATS '{ats}'")
+        return jobs[:limit]
