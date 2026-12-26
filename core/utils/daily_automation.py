@@ -1,6 +1,7 @@
 """Hands-free background jobs, shared by the app (timer) and tools/daily_run.py (launchd, app closed).
 
  * project hunt  : once a day from 08:40 - free feeds -> data/projects.db -> Telegram digest of new leads
+ * job feeds    : once a day from 08:50 - Adzuna/Remotive/Jobicy/Himalayas/Arbeitnow -> jobs DB (new, well-scored only)
  * reply check   : every 2 hours - read-only mailbox scan for interview / offer / rejection replies
 Each task records its own last-run in data/automation_state.json, so running both the app and the scheduler
 never doubles up. Nothing here submits an application or sends an email.
@@ -36,6 +37,10 @@ def hunt_due(now: datetime, state: Dict) -> bool:
     return now.hour * 60 + now.minute >= HUNT_HOUR_MIN and state.get("hunt_day") != now.date().isoformat()
 
 
+def feeds_due(now: datetime, state: Dict) -> bool:
+    return now.hour * 60 + now.minute >= HUNT_HOUR_MIN + 10 and state.get("feeds_day") != now.date().isoformat()
+
+
 def replies_due(now_ts: float, state: Dict) -> bool:
     return now_ts - float(state.get("replies_ts", 0)) >= REPLY_EVERY_S
 
@@ -60,7 +65,7 @@ def run_due(applications: Optional[List[Dict]] = None, now: Optional[datetime] =
     from core.utils import telegram_notifier
     now = now or datetime.now()
     send = send or (telegram_notifier.send_message if telegram_notifier.configured() else (lambda _t: (False, "telegram not set up")))
-    state, report = _state(), {"hunt": None, "replies": None}
+    state, report = _state(), {"hunt": None, "feeds": None, "replies": None}
     applications = applications if applications is not None else load_applications()
 
     if force or hunt_due(now, state):
@@ -77,6 +82,19 @@ def run_due(applications: Optional[List[Dict]] = None, now: Optional[datetime] =
         except Exception as exc:     # noqa: BLE001
             report["hunt"] = {"error": type(exc).__name__}
             log(f"project hunt failed: {type(exc).__name__}")
+
+    if force or feeds_due(now, state):
+        try:
+            from core.utils import job_feeds
+            res = job_feeds.run(log=log)
+            report["feeds"] = res
+            state["feeds_day"] = now.date().isoformat()
+            log(f"job feeds: {res['saved']} new of {res['fetched']} fetched {res['by_source']}")
+            if res["saved"]:
+                send(f"\U0001F4E5 Job feeds: {res['saved']} new matching jobs added to your Review Inbox.")
+        except Exception as exc:     # noqa: BLE001
+            report["feeds"] = {"error": type(exc).__name__}
+            log(f"job feeds failed: {type(exc).__name__}")
 
     if force or replies_due(now.timestamp(), state):
         creds = mail_credentials()
