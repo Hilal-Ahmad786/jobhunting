@@ -35,3 +35,8 @@ data/*.zip
 
 # Personal documents (CVs etc.) must never be committed
 my_documents/
+data/external_applications.jsonl
+data/projects.db
+data/project_profile.json
+data/ai_shortlist.json
+data/shortlist_state.json
