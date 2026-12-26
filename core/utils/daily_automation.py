@@ -45,11 +45,20 @@ def replies_due(now_ts: float, state: Dict) -> bool:
     return now_ts - float(state.get("replies_ts", 0)) >= REPLY_EVERY_S
 
 
+def mail_accounts() -> List[Dict]:
+    """Mailboxes to watch: EMAIL_USERNAME/EMAIL_PASSWORD, plus optional EMAIL_USERNAME_2/EMAIL_PASSWORD_2 (and _3...)."""
+    out = []
+    for suffix in ("", "_2", "_3"):
+        user, password = os.getenv(f"EMAIL_USERNAME{suffix}", "").strip(), os.getenv(f"EMAIL_PASSWORD{suffix}", "")
+        if user and password and not user.startswith("your-"):
+            out.append({"host": os.getenv(f"EMAIL_IMAP_HOST{suffix}", "imap.gmail.com"), "user": user,
+                        "password": password, "seen": Path(f"data/reply_seen{suffix}.json")})
+    return out
+
+
 def mail_credentials() -> Optional[Dict]:
-    user, password = os.getenv("EMAIL_USERNAME", "").strip(), os.getenv("EMAIL_PASSWORD", "")
-    if not user or not password or user.startswith("your-"):
-        return None
-    return {"host": os.getenv("EMAIL_IMAP_HOST", "imap.gmail.com"), "user": user, "password": password}
+    accounts = mail_accounts()
+    return accounts[0] if accounts else None
 
 
 def load_applications() -> List[Dict]:
@@ -97,24 +106,28 @@ def run_due(applications: Optional[List[Dict]] = None, now: Optional[datetime] =
             log(f"job feeds failed: {type(exc).__name__}")
 
     if force or replies_due(now.timestamp(), state):
-        creds = mail_credentials()
-        if creds:
-            try:
-                from core.ingest.reply_tracker import ReplyChecker, telegram_text
-                events = ReplyChecker(creds["host"], creds["user"], creds["password"]).check(applications)
-                report["replies"] = {"events": len(events)}
-                state["replies_ts"] = now.timestamp()
+        accounts = mail_accounts()
+        if accounts:
+            from core.ingest.reply_tracker import ReplyChecker, telegram_text
+            total, errors = 0, []
+            for acc in accounts:
+                try:
+                    events = ReplyChecker(acc["host"], acc["user"], acc["password"], seen_path=acc["seen"]).check(applications)
+                    total += len(events)
+                    text = telegram_text(events)
+                    if text:
+                        send(text)
+                except Exception as exc:   # noqa: BLE001 - e.g. login refused; retry next interval, no crash
+                    errors.append(str(exc).replace(acc["password"], "***")[:140])
+            report["replies"] = {"events": total, "mailboxes": len(accounts)}
+            state["replies_ts"] = now.timestamp()
+            if errors:
+                report["replies"]["error"] = "; ".join(errors)
+                state["replies_error"] = report["replies"]["error"]
+                log(f"reply check problems: {report['replies']['error']}")
+            else:
                 state.pop("replies_error", None)
-                text = telegram_text(events)
-                if text:
-                    send(text)
-                log(f"reply check: {len(events)} event(s)")
-            except Exception as exc:   # noqa: BLE001 - e.g. login refused; retry next interval, no crash
-                msg = str(exc).replace(creds["password"], "***")[:140]
-                report["replies"] = {"error": msg}
-                state["replies_ts"] = now.timestamp()
-                state["replies_error"] = msg
-                log(f"reply check failed: {msg}")
+            log(f"reply check: {total} event(s) from {len(accounts)} mailbox(es)")
         else:
             report["replies"] = {"error": "mailbox not configured (EMAIL_USERNAME / EMAIL_PASSWORD)"}
     _save(state)

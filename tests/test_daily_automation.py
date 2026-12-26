@@ -11,8 +11,10 @@ def test_due_logic():
 
 def test_run_due_without_mailbox_is_safe(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EMAIL_USERNAME", raising=False)
+    for name in ("EMAIL_USERNAME", "EMAIL_USERNAME_2", "EMAIL_USERNAME_3"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr("core.projects.feeds.FEEDS", {})
+    monkeypatch.setattr("core.utils.job_feeds.run", lambda **kw: {"fetched": 0, "saved": 0, "below_score": 0, "errors": 0, "by_source": {}})
     rep = d.run_due([], datetime(2026, 12, 27, 9, 0), send=lambda t: (True, ""), log=lambda m: None)
     assert rep["hunt"] == {"new": 0, "alerted": 0} and "not configured" in rep["replies"]["error"]
     assert d._state()["hunt_day"] == "2026-12-27"
